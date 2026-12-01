@@ -103,6 +103,7 @@ class GameAvailabilityTest extends TestCase
             'id_team_local' => $local->id,
             'id_team_visitor' => $visitor->id,
             'id_referee' => $referee->id,
+            'phase' => 'regular',
             'date' => $this->saturday,
             'time' => $time,
         ]);
@@ -160,11 +161,13 @@ class GameAvailabilityTest extends TestCase
         $this->addAvailability($fixture, $visitor, '16:00', '19:00', $this->saturday);
 
         $this->postGame($fixture, $local, $visitor, $referee, '16:30')
+            ->assertSessionHasNoErrors()
             ->assertRedirect(route('fixtures.show', $fixture));
 
         $this->assertDatabaseHas('games', [
             'id_team_local' => $local->id,
             'id_team_visitor' => $visitor->id,
+            'time' => '16:30',
         ]);
     }
 }
