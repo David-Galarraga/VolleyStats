@@ -1,3 +1,4 @@
+import { CategoryRegistration, registrationSummary } from "@/utils/categoryRegistration";
 import { ButtonLink } from '@/Components/Atoms/Button/Button';
 import { Head, Link } from "@inertiajs/react";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
@@ -7,7 +8,7 @@ interface Category {
     id_category: number;
     name_category: string;
     genero_category: string;
-    pivot: { number_teams: number | null };
+    registration: CategoryRegistration;
 }
 
 interface Tournament {
@@ -51,9 +52,7 @@ export default function Show({ tournament }: { tournament: Tournament }) {
                                             <li key={category.id_category} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm text-slate-700">
                                                 <span>{category.genero_category} {category.name_category}</span><ButtonLink size="sm" href={`/tournaments/${tournament.id}/categories/${category.id_category}/teams`}>Equipos</ButtonLink>
                                                 <span>
-                                                    — {category.pivot.number_teams === null
-                                                        ? "Cantidad sin definir"
-                                                        : `${category.pivot.number_teams} ${category.pivot.number_teams === 1 ? "equipo" : "equipos"}`}
+                                                    — {registrationSummary(category.registration)}
                                                 </span>
                                             </li>
                                         ))}

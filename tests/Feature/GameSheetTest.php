@@ -179,11 +179,14 @@ class GameSheetTest extends TestCase
         $inconsistent['set_5_points_visitor'] = 15;
         $this->put("/games/{$game->id}/result", $inconsistent)->assertSessionHasErrors('sets_local');
 
+        $result['set_2_points_local'] = 25;
+        $result['set_2_points_visitor'] = 20;
         $result['sets_local'] = 3;
         $result['sets_visitor'] = 0;
         $result['set_4_points_local'] = 20;
         $result['set_4_points_visitor'] = 18;
         $this->put("/games/{$game->id}/result", $result)->assertSessionHasErrors('set_4_points_local');
+        $this->assertDatabaseHas('results', ['game_id' => $game->id, 'sets_local' => 3, 'sets_visitor' => 2, 'set_5_points_local' => 15]);
     }
 
     public function test_update_creates_sheet_with_snapshot_and_attendance(): void
@@ -250,7 +253,7 @@ class GameSheetTest extends TestCase
             ],
         ]);
 
-        $this->post("/games/{$game->id}/planilla/close");
+        $game->sheet()->firstOrFail()->update(['status_sheet' => 'closed', 'closed_at' => now()]);
 
         $this->put("/games/{$game->id}/planilla", [
             'players' => [
@@ -266,15 +269,35 @@ class GameSheetTest extends TestCase
 
     public function test_close_marks_sheet_and_game_as_finished(): void
     {
-        [$game, $local, $visitor, $localPlayer] = $this->scenario();
+        [$game] = $this->scenario(false);
 
-        $this->put("/games/{$game->id}/planilla", [
-            'players' => [
-                ['player_id' => $localPlayer->id, 'present' => true],
-            ],
+        $players = [];
+        foreach ([$game->teamLocal, $game->teamVisitor] as $team) {
+            for ($number = 1; $number <= 6; $number++) {
+                $player = Player::create([
+                    'id_team' => $team->id,
+                    'name_player' => "Jugadora $number",
+                    'dni_player' => (string) (10000000 + $team->id * 100 + $number),
+                    'birthdate_player' => '2008-05-12',
+                ]);
+                $players[] = ['player_id' => $player->id, 'present' => true];
+            }
+        }
+
+        $game->matchResult()->create([
+            'sets_local' => 2, 'sets_visitor' => 0,
+            'set_1_points_local' => 25, 'set_1_points_visitor' => 18,
+            'set_2_points_local' => 25, 'set_2_points_visitor' => 20,
         ]);
 
+        $this->put("/games/{$game->id}/planilla", [
+            'venue' => 'Polideportivo Central',
+            'referee_name' => 'Arbitro Test',
+            'players' => $players,
+        ])->assertSessionHasNoErrors();
+
         $this->post("/games/{$game->id}/planilla/close")
+            ->assertSessionHasNoErrors()
             ->assertRedirect(route('games.sheet.show', $game));
 
         $this->assertDatabaseHas('game_sheets', [
@@ -289,24 +312,30 @@ class GameSheetTest extends TestCase
         ]);
     }
 
-    public function test_show_only_lists_players_from_the_submitted_roster(): void
+    public function test_show_lists_the_full_squad_and_saved_attendance(): void
     {
         [$game, $local, $visitor, $localPlayer] = $this->scenario(false);
 
-        $this->createPlayer($local, 'Jugadora No Convocada', '55556666');
+        $notSelected = $this->createPlayer($local, 'Jugadora No Convocada', '55556666');
         $this->submitRoster($game, $local, [$localPlayer]);
         $this->submitRoster($game, $visitor, []);
+
+        $this->put("/games/{$game->id}/planilla", [
+            'players' => [['player_id' => $localPlayer->id, 'present' => true]],
+        ])->assertSessionHasNoErrors();
 
         $this->get("/games/{$game->id}/planilla")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Games/Scoresheet')
-                ->has('localPlayers', 1)
+                ->has('localPlayers', 2)
                 ->where('localPlayers.0.player_id', $localPlayer->id)
-                ->where('rostersReady', false));
+                ->where('localPlayers.0.present', true)
+                ->where('localPlayers.1.player_id', $notSelected->id)
+                ->where('localPlayers.1.present', false));
     }
 
-    public function test_update_is_rejected_when_rosters_are_missing(): void
+    public function test_update_saves_attendance_without_submitted_rosters(): void
     {
         [$game, $local, $visitor, $localPlayer] = $this->scenario(false);
 
@@ -314,8 +343,12 @@ class GameSheetTest extends TestCase
             'players' => [
                 ['player_id' => $localPlayer->id, 'present' => true],
             ],
-        ])->assertSessionHasErrors('players');
+        ])->assertSessionHasNoErrors();
 
-        $this->assertDatabaseCount('game_sheets', 0);
+        $this->assertDatabaseHas('game_sheet_players', [
+            'game_sheet_id' => $game->sheet()->firstOrFail()->id,
+            'player_id' => $localPlayer->id,
+            'present' => true,
+        ]);
     }
 }

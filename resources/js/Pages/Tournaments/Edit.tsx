@@ -25,12 +25,11 @@ interface Tournament {
     start_date: string;
     end_date: string;
     status_tournament: string | null;
-    categories: TournamentCategory[];
+    categories: { id_category: number; pivot: { number_teams: number | null; registration_closed_at: string | null } }[];
 }
 
 interface TournamentCategory {
     id_category: number;
-    number_matches: number | "";
     number_teams: number | "";
 }
 
@@ -53,8 +52,7 @@ export default function Edit({ tournament, categories }: Props) {
 
             tournament.categories.map((category) => ({
                 id_category: category.id_category,
-                number_teams: category.number_teams ?? "",
-                number_matches: category.number_matches ?? "",
+                number_teams: category.pivot.number_teams ?? "",
             }))
 
         );
@@ -74,7 +72,6 @@ export default function Edit({ tournament, categories }: Props) {
             status_tournament: statusTournament || null,
             categories: tournamentCategories.map((category) => ({
                 id_category: category.id_category,
-                number_matches: category.number_matches,
                 number_teams: category.number_teams,
             })),
         });
@@ -147,7 +144,6 @@ export default function Edit({ tournament, categories }: Props) {
                                                                         {
                                                                             id_category:
                                                                                 category.id_category,
-                                                                            number_matches: "",
                                                                             number_teams: "",
                                                                         },
                                                                     ]);
@@ -179,6 +175,7 @@ export default function Edit({ tournament, categories }: Props) {
                                                                         type="number"
                                                                         min={0}
                                                                         value={selected.number_teams}
+                                                                        disabled={!!tournament.categories.find((item) => item.id_category === category.id_category)?.pivot.registration_closed_at}
                                                                         onChange={(e) => {
                                                                             const value =
                                                                                 e.target.value === ""
@@ -205,39 +202,6 @@ export default function Edit({ tournament, categories }: Props) {
                                                                 </div>
                                                             </div>
 
-                                                            <div>
-                                                                <Label text="Número de partidos" />
-
-                                                                <div className="mt-1">
-                                                                    <Input
-                                                                        type="number"
-                                                                        min={0}
-                                                                        value={selected.number_matches}
-                                                                        onChange={(e) => {
-                                                                            const value =
-                                                                                e.target.value === ""
-                                                                                    ? ""
-                                                                                    : Number(
-                                                                                        e.target.value
-                                                                                    );
-
-                                                                            setTournamentCategories(
-                                                                                tournamentCategories.map(
-                                                                                    (item) =>
-                                                                                        item.id_category ===
-                                                                                        category.id_category
-                                                                                            ? {
-                                                                                                ...item,
-                                                                                                number_matches:
-                                                                                                    value,
-                                                                                            }
-                                                                                            : item
-                                                                                )
-                                                                            );
-                                                                        }}
-                                                                    />
-                                                                </div>
-                                                            </div>
                                                         </div>
                                                     )}
                                                 </div>

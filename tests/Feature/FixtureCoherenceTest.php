@@ -98,18 +98,19 @@ class FixtureCoherenceTest extends TestCase
         $payload = [
             'id_tournament' => $tournament->id,
             'name_fixture' => 'Nombre manual ignorado',
+            'phase' => 'regular',
             'start_date' => $this->saturday,
             'end_date' => $this->sunday,
             'status_fixture' => 'scheduled',
         ];
 
-        $this->post('/fixtures', $payload)->assertRedirect(route('fixtures.index'));
+        $this->post('/fixtures', $payload)->assertSessionHasNoErrors()->assertRedirect(route('fixtures.index'));
         $this->assertDatabaseHas('fixtures', [
             'id_tournament' => $tournament->id,
             'name_fixture' => 'Fecha 2',
         ]);
 
-        $this->post('/fixtures', $payload)->assertRedirect(route('fixtures.index'));
+        $this->post('/fixtures', $payload)->assertSessionHasNoErrors()->assertRedirect(route('fixtures.index'));
         $this->assertDatabaseHas('fixtures', [
             'id_tournament' => $tournament->id,
             'name_fixture' => 'Fecha 3',
@@ -123,10 +124,11 @@ class FixtureCoherenceTest extends TestCase
 
         $this->post('/fixtures', [
             'id_tournament' => $other->id,
+            'phase' => 'regular',
             'start_date' => $this->saturday,
             'end_date' => $this->sunday,
             'status_fixture' => 'scheduled',
-        ])->assertRedirect(route('fixtures.index'));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('fixtures.index'));
 
         $this->assertDatabaseHas('fixtures', [
             'id_tournament' => $other->id,

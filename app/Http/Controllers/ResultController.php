@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Game;
+use App\Models\Result;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,83 +17,50 @@ class ResultController extends Controller
         Gate::authorize('update', $game);
         $game->ensureRegisteredParticipants();
 
-        $validator = Validator::make($request->all(), [
-            'sets_local' => ['required', 'integer', 'between:0,2'],
-            'sets_visitor' => ['required', 'integer', 'between:0,2'],
-            'set_1_points_local' => ['required', 'integer', 'min:0'],
-            'set_1_points_visitor' => ['required', 'integer', 'min:0'],
-            'set_2_points_local' => ['required', 'integer', 'min:0'],
-            'set_2_points_visitor' => ['required', 'integer', 'min:0'],
-            'set_3_points_local' => ['nullable', 'integer', 'min:0'],
-            'set_3_points_visitor' => ['nullable', 'integer', 'min:0'],
-        ], [
-            'sets_local.required' => 'Seleccioná el resultado general en sets.',
-            'sets_visitor.required' => 'Seleccioná el resultado general en sets.',
-            '*.required' => 'Completá este tanteador.',
-            '*.integer' => 'El tanteador debe ser un número entero.',
-            '*.min' => 'El tanteador no puede ser negativo.',
-        ]);
+        $format = $game->set_format ?? 'best_of_3';
+        $target = $format === 'best_of_5' ? 3 : 2;
+        $rules = [
+            'sets_local' => ['required', 'integer', "between:0,$target"],
+            'sets_visitor' => ['required', 'integer', "between:0,$target"],
+        ];
+        $scoreFields = [];
+        for ($set = 1; $set <= 5; $set++) {
+            $scoreFields[$set] = ["set_{$set}_points_local", "set_{$set}_points_visitor"];
+            foreach ($scoreFields[$set] as $field) {
+                $rules[$field] = [$set <= $target ? 'required' : 'nullable', 'integer', 'min:0'];
+            }
+        }
 
-        $validator->after(function ($validator) {
+        $validator = Validator::make($request->all(), $rules);
+        $validator->after(function ($validator) use ($format, $target, $scoreFields) {
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
 
             $data = $validator->getData();
-            $setsLocal = (int) $data['sets_local'];
-            $setsVisitor = (int) $data['sets_visitor'];
-            $scoreIsValid = ($setsLocal === 2 && in_array($setsVisitor, [0, 1], true))
-                || ($setsVisitor === 2 && in_array($setsLocal, [0, 1], true));
-
-            if (! $scoreIsValid) {
-                $validator->errors()->add('sets_local', 'El resultado debe ser 2–0, 2–1, 1–2 o 0–2.');
+            $localWins = (int) $data['sets_local'];
+            $visitorWins = (int) $data['sets_visitor'];
+            if (max($localWins, $visitorWins) !== $target || $localWins === $visitorWins) {
+                $validator->errors()->add('sets_local', 'El resultado general no corresponde al formato del partido.');
 
                 return;
             }
 
-            $thirdSetWasPlayed = $setsLocal + $setsVisitor === 3;
-            $thirdLocal = $data['set_3_points_local'] ?? null;
-            $thirdVisitor = $data['set_3_points_visitor'] ?? null;
-
-            if ($thirdSetWasPlayed && ($thirdLocal === null || $thirdVisitor === null)) {
-                $validator->errors()->add('set_3_points_local', 'Completá el tanteador de ambos equipos para el tercer set.');
-
-                return;
-            }
-
-            if (! $thirdSetWasPlayed && ($thirdLocal !== null || $thirdVisitor !== null)) {
-                $validator->errors()->add('set_3_points_local', 'El tercer set solo se carga cuando el partido termina 2–1 o 1–2.');
-
-                return;
-            }
-
-            $localSetWins = 0;
-            $visitorSetWins = 0;
-            $sets = [
-                [$data['set_1_points_local'], $data['set_1_points_visitor'], 'set_1_points_local', 'set_1_points_visitor'],
-                [$data['set_2_points_local'], $data['set_2_points_visitor'], 'set_2_points_local', 'set_2_points_visitor'],
-            ];
-
-            if ($thirdSetWasPlayed) {
-                $sets[] = [$thirdLocal, $thirdVisitor, 'set_3_points_local', 'set_3_points_visitor'];
-            }
-
-            foreach ($sets as [$localPoints, $visitorPoints, $localField, $visitorField]) {
-                if (abs((int) $localPoints - (int) $visitorPoints) < 2) {
-                    $validator->errors()->add($localField, 'El ganador de cada set debe tener una diferencia mínima de 2 puntos.');
-                    $validator->errors()->add($visitorField, 'El ganador de cada set debe tener una diferencia mínima de 2 puntos.');
-
-                    return;
-                }
-
-                if ((int) $localPoints > (int) $visitorPoints) {
-                    $localSetWins++;
-                } else {
-                    $visitorSetWins++;
+            foreach ($scoreFields as $set => [$localField, $visitorField]) {
+                $local = $data[$localField] ?? null;
+                $visitor = $data[$visitorField] ?? null;
+                if ($set > $localWins + $visitorWins) {
+                    if ($local !== null || $visitor !== null) {
+                        $validator->errors()->add($localField, 'Solo se cargan tanteadores de sets disputados.');
+                    }
+                } elseif ($local === null || $visitor === null || abs((int) $local - (int) $visitor) < 2) {
+                    $message = 'Los dos tanteadores son obligatorios y deben diferir por al menos 2 puntos.';
+                    $validator->errors()->add($localField, $message);
+                    $validator->errors()->add($visitorField, $message);
                 }
             }
 
-            if ($localSetWins !== $setsLocal || $visitorSetWins !== $setsVisitor) {
+            if ($validator->errors()->isEmpty() && ! (new Result($data))->isValidForFormat($format)) {
                 $validator->errors()->add('sets_local', 'El resultado general no coincide con los tanteadores de los sets.');
             }
         });
@@ -105,18 +73,14 @@ class ResultController extends Controller
         }
 
         $data = $validator->validated();
+        foreach ($scoreFields as $fields) {
+            foreach ($fields as $field) {
+                $data[$field] ??= null;
+            }
+        }
 
         DB::transaction(function () use ($game, $data) {
-            $game->matchResult()->updateOrCreate([], [
-                'sets_local' => $data['sets_local'],
-                'sets_visitor' => $data['sets_visitor'],
-                'set_1_points_local' => $data['set_1_points_local'],
-                'set_1_points_visitor' => $data['set_1_points_visitor'],
-                'set_2_points_local' => $data['set_2_points_local'],
-                'set_2_points_visitor' => $data['set_2_points_visitor'],
-                'set_3_points_local' => $data['set_3_points_local'] ?? null,
-                'set_3_points_visitor' => $data['set_3_points_visitor'] ?? null,
-            ]);
+            $game->matchResult()->updateOrCreate([], $data);
         });
 
         return redirect()->route('games.sheet.show', $game);

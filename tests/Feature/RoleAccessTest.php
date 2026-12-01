@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Delegate;
 use App\Models\Fixture;
 use App\Models\Game;
+use App\Models\Player;
 use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\User;
@@ -120,16 +121,37 @@ class RoleAccessTest extends TestCase
             'assigned_by' => $this->admin->id_user,
         ]);
 
+        $players = [];
+        foreach ([$game->teamLocal, $game->teamVisitor] as $team) {
+            for ($number = 1; $number <= 6; $number++) {
+                $player = Player::create([
+                    'id_team' => $team->id,
+                    'name_player' => "Jugadora $number",
+                    'dni_player' => (string) (10000000 + $team->id * 100 + $number),
+                    'birthdate_player' => '2008-05-12',
+                ]);
+                $players[] = ['player_id' => $player->id, 'present' => true];
+            }
+        }
+
+        $game->matchResult()->create([
+            'sets_local' => 2, 'sets_visitor' => 0,
+            'set_1_points_local' => 25, 'set_1_points_visitor' => 18,
+            'set_2_points_local' => 25, 'set_2_points_visitor' => 20,
+        ]);
+
         $this->actingAs($planillero);
 
         $this->get("/games/{$game->id}/planilla")->assertOk();
 
         $this->put("/games/{$game->id}/planilla", [
             'venue' => 'Polideportivo Central',
-        ])->assertRedirect(route('games.sheet.show', $game));
+            'referee_name' => 'Arbitro Test',
+            'players' => $players,
+        ])->assertSessionHasNoErrors()->assertRedirect(route('games.sheet.show', $game));
 
         $this->post("/games/{$game->id}/planilla/close")
-            ->assertRedirect(route('games.sheet.show', $game));
+            ->assertSessionHasNoErrors()->assertRedirect(route('games.sheet.show', $game));
 
         $this->assertDatabaseHas('game_sheets', [
             'game_id' => $game->id,
