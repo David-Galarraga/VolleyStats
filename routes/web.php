@@ -125,6 +125,8 @@ Route::middleware(['auth', 'role:Administrador'])->group(function () {
     Route::get('/tournaments/{tournament}/categories', [TournamentController::class, 'categories'])->name('tournaments.categories.index');
     Route::post('/tournaments/{tournament}/categories', [TournamentController::class, 'storeCategory'])->name('tournaments.categories.store');
     Route::put('/tournaments/{tournament}/categories/{category}', [TournamentController::class, 'updateCategory'])->name('tournaments.categories.update');
+    Route::post('/tournaments/{tournament}/categories/{category}/registration/close', [TournamentController::class, 'closeRegistration'])->name('tournaments.categories.registration.close');
+    Route::post('/tournaments/{tournament}/categories/{category}/registration/reopen', [TournamentController::class, 'reopenRegistration'])->name('tournaments.categories.registration.reopen');
     Route::delete('/tournaments/{tournament}/categories/{category}', [TournamentController::class, 'detachCategory'])->name('tournaments.categories.destroy');
     Route::get('/tournaments/{tournament}/edit', [TournamentController::class, 'edit'])->name('tournaments.edit');
     Route::put('/tournaments/{tournament}', [TournamentController::class, 'update'])->name('tournaments.update');

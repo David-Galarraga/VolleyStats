@@ -25,6 +25,10 @@ class TeamRegistrationService
 
         return DB::transaction(function () use ($tournament, $category, $input, $team) {
             Tournament::whereKey($tournament->id)->lockForUpdate()->firstOrFail();
+            if (! $team) {
+                $categories = app(TournamentCategoryService::class);
+                $categories->ensureSpace($categories->summary($tournament, $categories->linkedCategory($tournament, $category)));
+            }
             if ($team) {
                 $team = Team::whereKey($team->id)->lockForUpdate()->firstOrFail();
             }

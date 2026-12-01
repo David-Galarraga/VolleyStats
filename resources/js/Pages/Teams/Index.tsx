@@ -1,3 +1,4 @@
+import { CategoryRegistration, registrationSummary } from "@/utils/categoryRegistration";
 import { confirmAction } from '@/Components/ConfirmationProvider';
 import React from "react";
 import { router } from "@inertiajs/react";
@@ -23,10 +24,13 @@ interface Team {
 interface Props {
     teams: Team[];
     tournament: { id: number; name_tournament: string };
-    category: Category;
+    category: Category & { registration: CategoryRegistration };
 }
 
 export default function Index({ teams, tournament, category }: Props) {
+    const registration = category.registration;
+    const canAdd = !registration.registration_closed &&
+        (registration.team_limit === null || registration.teams_count < registration.team_limit);
     const [search, setSearch] = React.useState("");
     const categoriesUrl = `/tournaments/${tournament.id}/categories`;
     const base = `${categoriesUrl}/${category.id_category}/teams`;
@@ -60,12 +64,13 @@ export default function Index({ teams, tournament, category }: Props) {
                                         <Icon name="chevronLeft" size="sm" /> Volver a categorías
                                     </Button>
                                 </Link>
-                                <Link href={base + "/create"}>
+                                {canAdd && <Link href={base + "/create"}>
                                     <Button variant="primary" size="md">
                                         Nuevo equipo
                                     </Button>
-                                </Link>
+                                </Link>}
                             </div>
+                            <p className="mb-4">{registrationSummary(registration)} · Inscripciones {registration.registration_closed ? "cerradas" : "abiertas"}</p>
 
                             <div className="mb-6 max-w-sm">
                                 <Input
@@ -136,7 +141,7 @@ export default function Index({ teams, tournament, category }: Props) {
                                                                 Editar
                                                             </Button>
                                                         </Link>
-                                                        <Button
+                                                        {!registration.registration_closed && <Button
                                                             variant="danger"
                                                             size="sm"
                                                             onClick={() =>
@@ -146,7 +151,7 @@ export default function Index({ teams, tournament, category }: Props) {
                                                             }
                                                         >
                                                             Eliminar
-                                                        </Button>
+                                                        </Button>}
                                                     </div>
                                                 </td>
                                             </tr>

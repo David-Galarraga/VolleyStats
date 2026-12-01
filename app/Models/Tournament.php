@@ -26,8 +26,7 @@ class Tournament extends Model
             'tournament_categories',
             'id_tournament',
             'id_category'
-        )->withPivot('number_matches',
-            'number_teams');
+        )->withPivot('number_teams', 'registration_closed_at');
     }
 
     public function games(): HasMany

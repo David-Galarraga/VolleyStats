@@ -10,6 +10,7 @@ use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\Trainer;
 use App\Services\TeamRegistrationService;
+use App\Services\TournamentCategoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +34,10 @@ class TournamentTeamController extends Controller
     public function index(Tournament $tournament, Category $category)
     {
         $this->context($tournament, $category);
+
+        $service = app(TournamentCategoryService::class);
+        $category = $service->linkedCategory($tournament, $category);
+        $category->setAttribute('registration', $service->summary($tournament, $category));
 
         return Inertia::render('Teams/TournamentIndex', [
             'tournament' => $tournament, 'category' => $category,
@@ -195,12 +200,18 @@ class TournamentTeamController extends Controller
     public function destroy(Tournament $tournament, Category $category, Team $team)
     {
         $this->context($tournament, $category, $team);
-        if (Game::where('id_team_local', $team->id)->orWhere('id_team_visitor', $team->id)->exists()
-            || DB::table('playoff_matches')->where('team_a_id', $team->id)->orWhere('team_b_id', $team->id)->exists()
-            || $team->availabilities()->exists()) {
-            return back()->withErrors(['team' => 'El equipo tiene actividad deportiva y no puede eliminarse.']);
-        }
-        $team->delete();
+        DB::transaction(function () use ($tournament, $category, $team) {
+            Tournament::whereKey($tournament->id)->lockForUpdate()->firstOrFail();
+            $service = app(TournamentCategoryService::class);
+            $service->ensureOpen($service->summary($tournament, $service->linkedCategory($tournament, $category)));
+            $team->refresh();
+            if (Game::where('id_team_local', $team->id)->orWhere('id_team_visitor', $team->id)->exists()
+                || DB::table('playoff_matches')->where('team_a_id', $team->id)->orWhere('team_b_id', $team->id)->exists()
+                || $team->availabilities()->exists()) {
+                throw ValidationException::withMessages(['team' => 'El equipo tiene actividad deportiva y no puede eliminarse.']);
+            }
+            $team->delete();
+        });
 
         return redirect()->route('tournaments.teams.index', [$tournament, $category]);
     }
