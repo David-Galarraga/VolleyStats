@@ -154,7 +154,7 @@ class LegacyTournamentRecovery
                     }
                     $id = $this->target('category', $source->getKey(), $tournament->id);
                     if (! $id) {
-                        $copy = app(TournamentCategoryService::class)->attach($tournament, $source, ['number_matches' => $source->pivot->number_matches, 'number_teams' => $source->pivot->number_teams]);
+                        $copy = app(TournamentCategoryService::class)->attach($tournament, $source, ['number_teams' => $source->pivot->number_teams]);
                         $id = $copy->getKey();
                         $this->remember('category', $source->getKey(), $tournament->id, $id);
                     }

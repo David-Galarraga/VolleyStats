@@ -14,12 +14,22 @@ class FixtureController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $fixtures = Fixture::with('tournament')->withCount('games')->orderByDesc('start_date')->get();
+        $tournaments = Tournament::query()->orderByDesc('start_date')->get(['id', 'name_tournament']);
+        $selectedTournamentId = $request->integer('tournament');
+        $selectedTournamentId = $tournaments->contains('id', $selectedTournamentId) ? $selectedTournamentId : null;
+        $fixtures = $selectedTournamentId
+            ? Fixture::with('tournament')->withCount('games')
+                ->where('id_tournament', $selectedTournamentId)
+                ->orderByDesc('start_date')
+                ->get()
+            : collect();
 
         return Inertia::render('Fixtures/Index', [
             'fixtures' => $fixtures,
+            'tournaments' => $tournaments,
+            'selectedTournamentId' => $selectedTournamentId,
         ]);
     }
 

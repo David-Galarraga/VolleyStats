@@ -61,11 +61,72 @@ class TournamentRegistrationTest extends TestCase
         return [...$team->only(['name_team', 'city_team', 'id_delegate', 'id_trainer']), 'action' => 'confirm', 'players' => $team->players->toArray()];
     }
 
+    public function test_category_capacity_and_registration_closure(): void
+    {
+        [$tournament, $category, $base] = $this->context();
+        $categoryUrl = substr($base, 0, -strlen('/teams'));
+        $tournament->categories()->updateExistingPivot($category->getKey(), ['number_teams' => 2]);
+
+        $first = $this->createTeam($base, 0);
+        $second = [...$this->payload(), 'id_delegate' => $first->id_delegate, 'players' => []];
+
+        $this->post("$categoryUrl/registration/close")->assertSessionHasErrors('registration');
+        $this->post($base, $second)->assertSessionHasNoErrors();
+        $this->post($base, $second)->assertSessionHasErrors('team');
+        $this->get($base)->assertInertia(fn (Assert $page) => $page
+            ->where('category.registration.teams_count', 2)
+            ->where('category.registration.possible_matches', 1));
+
+        $this->post("$categoryUrl/registration/close")->assertSessionHasNoErrors();
+        $this->post($base, $second)->assertSessionHasErrors('registration');
+        $this->delete("$base/$first->id")->assertSessionHasErrors('registration');
+        $data = [...$category->only(['name_category', 'genero_category']), 'number_teams' => 3];
+        $this->put($categoryUrl, $data)->assertSessionHasErrors('registration');
+
+        $this->post("$categoryUrl/registration/reopen")->assertSessionHasNoErrors();
+        $this->put($categoryUrl, [...$data, 'number_teams' => 1])->assertSessionHasErrors('number_teams');
+        $this->delete("$base/$first->id")->assertSessionHasNoErrors();
+        $this->get($base)->assertInertia(fn (Assert $page) => $page
+            ->where('category.registration.teams_count', 1)
+            ->where('category.registration.possible_matches', 0));
+    }
+
+    public function test_registration_closure_requires_an_admin_and_the_linked_tournament(): void
+    {
+        [$tournament, , $base] = $this->context();
+        [, $otherCategory] = $this->context();
+        $closeUrl = substr($base, 0, -strlen('/teams')).'/registration/close';
+
+        $this->post("/tournaments/$tournament->id/categories/$otherCategory->id_category/registration/close")
+            ->assertNotFound();
+
+        $this->actingAs(User::factory()->planillero()->create())->post($closeUrl)->assertForbidden();
+    }
+
+    public function test_uncapped_category_counts_each_pair_and_can_close(): void
+    {
+        [, , $base] = $this->context();
+        $first = $this->createTeam($base, 0);
+        $payload = [...$this->payload(), 'id_delegate' => $first->id_delegate, 'players' => []];
+
+        foreach ([1 => 0, 2 => 1, 3 => 3, 4 => 6] as $teams => $matches) {
+            if ($teams > 1) {
+                $this->post($base, $payload)->assertSessionHasNoErrors();
+            }
+            $this->get($base)->assertInertia(fn (Assert $page) => $page
+                ->where('category.registration.teams_count', $teams)
+                ->where('category.registration.possible_matches', $matches)
+                ->where('category.registration.team_limit', null));
+        }
+
+        $this->post(substr($base, 0, -strlen('/teams')).'/registration/close')->assertSessionHasNoErrors();
+    }
+
     public function test_form_and_category_navigation_are_available(): void
     {
         [$t, $c, $base] = $this->context();
         $this->get("/tournaments/$t->id/categories")->assertOk();
-        $this->get($base)->assertInertia(fn (Assert $p) => $p->component('Teams/TournamentIndex')->has('teams', 0));
+        $this->get($base)->assertInertia(fn (Assert $p) => $p->component('Teams/TournamentIndex')->has('teams', 0)->where('category.registration.teams_count', 0)->where('category.registration.possible_matches', 0));
         $this->get("$base/create")->assertInertia(fn (Assert $p) => $p->component('Teams/Registration')->where('team', null)->has('delegates', 0)->has('trainers', 0));
     }
 
@@ -93,6 +154,10 @@ class TournamentRegistrationTest extends TestCase
         $this->assertDatabaseCount('delegates', 0);
 
         $request['categories'][1]['teams'][0]['delegate']['dni_delegate'] = '87654322';
+        $request['categories'][0]['number_teams'] = 0;
+        $this->post('/tournaments', $request)->assertSessionHasErrors('categories.0.teams.0.team');
+        $this->assertDatabaseCount('tournaments', 0);
+        $request['categories'][0]['number_teams'] = 3;
         $this->post('/tournaments', $request)->assertSessionHasNoErrors()->assertRedirect('/tournaments');
         $tournament = Tournament::sole();
         $firstTeam = $tournament->teams()->where('name_team', $first['name_team'])->sole();

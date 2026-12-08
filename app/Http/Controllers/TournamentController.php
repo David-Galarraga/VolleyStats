@@ -32,6 +32,8 @@ class TournamentController extends Controller
                 ->orderBy('name_category'),
         ]);
 
+        $this->loadRegistrationSummaries($tournament);
+
         return Inertia::render('Tournaments/Show', [
             'tournament' => $tournament,
         ]);
@@ -40,6 +42,7 @@ class TournamentController extends Controller
     public function categories(Tournament $tournament)
     {
         $tournament->load(['categories' => fn ($query) => $query->orderBy('name_category')]);
+        $this->loadRegistrationSummaries($tournament);
         $linkedCategoryIds = $tournament->categories->pluck('id_category');
 
         return Inertia::render('Tournaments/Categories', [
@@ -53,13 +56,37 @@ class TournamentController extends Controller
         ]);
     }
 
+    private function loadRegistrationSummaries(Tournament $tournament): void
+    {
+        $counts = $tournament->teams()->selectRaw('id_category, count(*) as total')
+            ->groupBy('id_category')->pluck('total', 'id_category');
+        $service = app(TournamentCategoryService::class);
+
+        foreach ($tournament->categories as $category) {
+            $category->setAttribute('registration', $service->summary($tournament, $category, (int) ($counts[$category->getKey()] ?? 0)));
+        }
+    }
+
+    public function closeRegistration(Tournament $tournament, Category $category, TournamentCategoryService $service)
+    {
+        $service->setClosed($tournament, $category, true);
+
+        return back();
+    }
+
+    public function reopenRegistration(Tournament $tournament, Category $category, TournamentCategoryService $service)
+    {
+        $service->setClosed($tournament, $category, false);
+
+        return back();
+    }
+
     public function storeCategory(Request $request, Tournament $tournament)
     {
         $data = $request->validate([
             'id_category' => 'nullable|integer|exists:categories,id_category',
             'name_category' => 'required_without:id_category|string|max:50',
             'genero_category' => 'required_without:id_category|string|max:50',
-            'number_matches' => 'nullable|integer|min:0',
             'number_teams' => 'nullable|integer|min:0',
         ]);
 
@@ -69,7 +96,6 @@ class TournamentController extends Controller
             }
 
             app(TournamentCategoryService::class)->attach($tournament, Category::findOrFail($data['id_category']), [
-                'number_matches' => $data['number_matches'] ?? null,
                 'number_teams' => $data['number_teams'] ?? null,
             ]);
         } else {
@@ -81,7 +107,6 @@ class TournamentController extends Controller
                 ]);
 
                 $tournament->categories()->attach($category->id_category, [
-                    'number_matches' => $data['number_matches'] ?? null,
                     'number_teams' => $data['number_teams'] ?? null,
                 ]);
             });
@@ -98,19 +123,18 @@ class TournamentController extends Controller
         $data = $request->validate([
             'name_category' => 'required|string|max:50',
             'genero_category' => 'required|string|max:50',
-            'number_matches' => 'nullable|integer|min:0',
             'number_teams' => 'nullable|integer|min:0',
         ]);
 
         DB::transaction(function () use ($data, $category, $tournament) {
+            Tournament::whereKey($tournament->id)->lockForUpdate()->firstOrFail();
+            $service = app(TournamentCategoryService::class);
+            $linked = $service->linkedCategory($tournament, $category);
+            $service->updateLimit($tournament, $linked, isset($data['number_teams']) ? (int) $data['number_teams'] : null);
+
             $category->update([
                 'name_category' => $data['name_category'],
                 'genero_category' => $data['genero_category'],
-            ]);
-
-            $tournament->categories()->updateExistingPivot($category->id_category, [
-                'number_matches' => $data['number_matches'] ?? null,
-                'number_teams' => $data['number_teams'] ?? null,
             ]);
         });
 
@@ -121,8 +145,14 @@ class TournamentController extends Controller
     {
         abort_unless($tournament->categories()->where('categories.id_category', $category->id_category)->exists(), 404);
 
-        app(TournamentCategoryService::class)->ensureRemovable($tournament, $category);
-        $tournament->categories()->detach($category->id_category);
+        DB::transaction(function () use ($tournament, $category) {
+            Tournament::whereKey($tournament->id)->lockForUpdate()->firstOrFail();
+            $service = app(TournamentCategoryService::class);
+            $linked = $service->linkedCategory($tournament, $category);
+            $service->ensureOpen($service->summary($tournament, $linked));
+            $service->ensureRemovable($tournament, $linked);
+            $tournament->categories()->detach($linked->getKey());
+        });
 
         return redirect()->route('tournaments.categories.index', $tournament);
     }
@@ -144,7 +174,6 @@ class TournamentController extends Controller
 
             'categories' => 'required|array|min:1',
             'categories.*.id_category' => 'required|exists:categories,id_category',
-            'categories.*.number_matches' => 'nullable|integer|min:0',
             'categories.*.number_teams' => 'nullable|integer|min:0',
             'categories.*.teams' => 'sometimes|array',
             'categories.*.teams.*' => 'array',
@@ -160,7 +189,6 @@ class TournamentController extends Controller
 
             foreach ($request->input('categories') as $categoryIndex => $category) {
                 $ownedCategory = app(TournamentCategoryService::class)->attach($tournament, Category::findOrFail($category['id_category']), [
-                    'number_matches' => $category['number_matches'] ?? null,
                     'number_teams' => $category['number_teams'] ?? null,
                 ]);
                 foreach ($category['teams'] ?? [] as $teamIndex => $team) {
@@ -200,24 +228,26 @@ class TournamentController extends Controller
 
             'categories' => 'required|array|min:1',
             'categories.*.id_category' => 'required|exists:categories,id_category',
-            'categories.*.number_matches' => 'nullable|integer|min:0',
             'categories.*.number_teams' => 'nullable|integer|min:0',
         ]);
 
         $selected = collect($request->input('categories'));
-        foreach ($tournament->categories as $existing) {
-            if (! $selected->contains('id_category', $existing->id_category)) {
-                app(TournamentCategoryService::class)->ensureRemovable($tournament, $existing);
-            }
-        }
         DB::transaction(function () use ($tournament, $selected, $request) {
+            Tournament::whereKey($tournament->id)->lockForUpdate()->firstOrFail();
+            $service = app(TournamentCategoryService::class);
+            foreach ($tournament->categories()->get() as $existing) {
+                if (! $selected->contains('id_category', $existing->getKey())) {
+                    $service->ensureOpen($service->summary($tournament, $existing));
+                    $service->ensureRemovable($tournament, $existing);
+                }
+            }
             $tournament->update($request->only(['name_tournament', 'start_date', 'end_date', 'status_tournament']));
             $keep = [];
             foreach ($selected as $item) {
-                $pivot = ['number_matches' => $item['number_matches'] ?? null, 'number_teams' => $item['number_teams'] ?? null];
+                $pivot = ['number_teams' => $item['number_teams'] ?? null];
                 $category = $tournament->categories()->whereKey($item['id_category'])->first();
                 if ($category) {
-                    $tournament->categories()->updateExistingPivot($category->getKey(), $pivot);
+                    $service->updateLimit($tournament, $category, $pivot['number_teams'] === null ? null : (int) $pivot['number_teams']);
                 } else {
                     $category = app(TournamentCategoryService::class)->attach($tournament, Category::findOrFail($item['id_category']), $pivot);
                 }

@@ -1,3 +1,4 @@
+import { CategoryRegistration, registrationSummary } from "@/utils/categoryRegistration";
 import { ButtonLink } from '@/Components/Atoms/Button/Button';
 import { confirmAction } from '@/Components/ConfirmationProvider';
 import React from "react";
@@ -10,7 +11,6 @@ interface Category {
     id_category: number;
     name_category: string;
     genero_category: string;
-    pivot?: { number_matches: number | null; number_teams: number | null };
 }
 
 interface Tournament {
@@ -20,25 +20,29 @@ interface Tournament {
 
 interface Props {
     tournament: Tournament;
-    categories: Category[];
+    categories: (Category & { registration: CategoryRegistration })[];
     availableCategories: Category[];
 }
 
-function TournamentCategoryRow({ tournament, category }: { tournament: Tournament; category: Category }) {
+function TournamentCategoryRow({ tournament, category }: { tournament: Tournament; category: Category & { registration: CategoryRegistration } }) {
     const [editing, setEditing] = React.useState(false);
     const [name, setName] = React.useState(category.name_category);
     const [gender, setGender] = React.useState(category.genero_category);
-    const [matches, setMatches] = React.useState<number | "">(category.pivot?.number_matches ?? "");
-    const [teams, setTeams] = React.useState<number | "">(category.pivot?.number_teams ?? "");
+    const [teams, setTeams] = React.useState<number | "">(category.registration.team_limit ?? "");
+
+    const registration = category.registration;
+    const changeRegistration = () => {
+        const action = registration.registration_closed ? "reopen" : "close";
+        router.post("/tournaments/" + tournament.id + "/categories/" + category.id_category + "/registration/" + action);
+    };
 
     const save = (event: React.FormEvent) => {
         event.preventDefault();
         router.put(`/tournaments/${tournament.id}/categories/${category.id_category}`, {
             name_category: name,
             genero_category: gender,
-            number_matches: matches,
             number_teams: teams,
-        });
+        }, { onSuccess: () => setEditing(false) });
     };
 
     const detach = async () => {
@@ -53,8 +57,7 @@ function TournamentCategoryRow({ tournament, category }: { tournament: Tournamen
                 <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
                     <div><Label text="Nombre de categoría" /><Input value={name} onChange={(event) => setName(event.target.value)} required /></div>
                     <div><Label text="Género" /><Input value={gender} onChange={(event) => setGender(event.target.value)} required /></div>
-                    <div><Label text="Partidos previstos" /><Input type="number" min={0} value={matches} onChange={(event) => setMatches(event.target.value === "" ? "" : Number(event.target.value))} /></div>
-                    <div><Label text="Equipos previstos" /><Input type="number" min={0} value={teams} onChange={(event) => setTeams(event.target.value === "" ? "" : Number(event.target.value))} /></div>
+                    <div><Label text="Equipos previstos" /><Input type="number" min={0} disabled={registration.registration_closed} value={teams} onChange={(event) => setTeams(event.target.value === "" ? "" : Number(event.target.value))} /></div>
                     <div className="flex gap-2 md:col-span-2">
                         <Button type="submit">Guardar cambios</Button>
                         <Button variant="secondary" onClick={() => setEditing(false)}>Cancelar</Button>
@@ -65,12 +68,15 @@ function TournamentCategoryRow({ tournament, category }: { tournament: Tournamen
                     <div>
                         <p className="font-medium text-slate-900">{category.genero_category} {category.name_category}</p>
                         <p className="mt-1 text-sm text-slate-600">
-                            {category.pivot?.number_teams ?? "Sin definir"} equipos · {category.pivot?.number_matches ?? "Sin definir"} partidos previstos
+                            {registrationSummary(registration)} · Inscripciones {registration.registration_closed ? "cerradas" : "abiertas"}
                         </p>
                     </div>
                     <div className="flex gap-2">
                         <ButtonLink href={`/tournaments/${tournament.id}/categories/${category.id_category}/teams`} size="sm">Equipos</ButtonLink><Button variant="secondary" size="sm" onClick={() => setEditing(true)}>Editar datos</Button>
-                        <Button variant="danger" size="sm" onClick={detach}>Quitar del torneo</Button>
+                        <Button variant="secondary" size="sm" onClick={changeRegistration}>
+                            {registration.registration_closed ? "Reabrir inscripciones" : "Cerrar inscripciones"}
+                        </Button>
+                        {!registration.registration_closed && <Button variant="danger" size="sm" onClick={detach}>Quitar del torneo</Button>}
                     </div>
                 </div>
             )}
@@ -80,7 +86,6 @@ function TournamentCategoryRow({ tournament, category }: { tournament: Tournamen
 
 export default function Categories({ tournament, categories, availableCategories }: Props) {
     const [categoryId, setCategoryId] = React.useState<number | "">("");
-    const [matches, setMatches] = React.useState<number | "">("");
     const [teams, setTeams] = React.useState<number | "">("");
     const [name, setName] = React.useState("");
     const [gender, setGender] = React.useState("");
@@ -89,7 +94,6 @@ export default function Categories({ tournament, categories, availableCategories
         event.preventDefault();
         router.post(`/tournaments/${tournament.id}/categories`, {
             id_category: categoryId,
-            number_matches: matches,
             number_teams: teams,
         });
     };
@@ -99,7 +103,6 @@ export default function Categories({ tournament, categories, availableCategories
         router.post(`/tournaments/${tournament.id}/categories`, {
             name_category: name,
             genero_category: gender,
-            number_matches: matches,
             number_teams: teams,
         });
     };
@@ -136,7 +139,6 @@ export default function Categories({ tournament, categories, availableCategories
                                             {availableCategories.map((category) => <option key={category.id_category} value={category.id_category}>{category.genero_category} {category.name_category}</option>)}
                                         </Select>
                                     </div>
-                                    <div><Label text="Partidos previstos" /><Input type="number" min={0} value={matches} onChange={(event) => setMatches(event.target.value === "" ? "" : Number(event.target.value))} /></div>
                                     <div><Label text="Equipos previstos" /><Input type="number" min={0} value={teams} onChange={(event) => setTeams(event.target.value === "" ? "" : Number(event.target.value))} /></div>
                                     <Button type="submit">Asociar al torneo</Button>
                                 </form>
@@ -148,7 +150,6 @@ export default function Categories({ tournament, categories, availableCategories
                             <form onSubmit={createAndAssociate} className="space-y-4">
                                 <div><Label text="Nombre de categoría" htmlFor="name_category" /><Input id="name_category" value={name} onChange={(event) => setName(event.target.value)} required maxLength={50} /></div>
                                 <div><Label text="Género" htmlFor="genero_category" /><Input id="genero_category" value={gender} onChange={(event) => setGender(event.target.value)} required maxLength={50} /></div>
-                                <div><Label text="Partidos previstos" /><Input type="number" min={0} value={matches} onChange={(event) => setMatches(event.target.value === "" ? "" : Number(event.target.value))} /></div>
                                 <div><Label text="Equipos previstos" /><Input type="number" min={0} value={teams} onChange={(event) => setTeams(event.target.value === "" ? "" : Number(event.target.value))} /></div>
                                 <Button type="submit">Crear y asociar</Button>
                             </form>

@@ -36,7 +36,6 @@ class TournamentSeeder extends Seeder
                     'id_category' => $owned->id_category,
                 ],
                 [
-                    'number_matches' => null,
                     'number_teams' => $teamCount,
                     'created_at' => now(),
                     'updated_at' => now(),

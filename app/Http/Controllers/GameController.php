@@ -13,6 +13,7 @@ use App\Services\AvailabilityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class GameController extends Controller
@@ -111,6 +112,13 @@ class GameController extends Controller
         $request->validate($this->gameRules($request, $game));
         $fixture = Fixture::findOrFail($request->input('id_fixture'));
         $phase = $fixture->phase ?? $request->input('phase');
+        $format = $phase === 'playoff' ? ($request->input('set_format') ?? 'best_of_3') : 'best_of_3';
+        if ($format !== ($game->set_format ?? 'best_of_3')
+            && $game->matchResult && ! $game->matchResult->isValidForFormat($format)) {
+            throw ValidationException::withMessages([
+                'phase' => 'El resultado guardado es incompatible con el nuevo formato.',
+            ]);
+        }
 
         $game->update([
             'id_tournament' => $request->input('id_tournament'),
@@ -120,7 +128,7 @@ class GameController extends Controller
             'id_team_visitor' => $request->input('id_team_visitor'),
             'phase' => $phase,
             'phase_instance' => $phase === 'playoff' ? $request->input('phase_instance') : null,
-            'set_format' => $phase === 'playoff' ? $request->input('set_format', 'best_of_3') : 'best_of_3',
+            'set_format' => $format,
             'date' => $request->input('date'),
             'time' => $request->input('time'),
             'status_game' => $request->input('status_game', 'pending'),

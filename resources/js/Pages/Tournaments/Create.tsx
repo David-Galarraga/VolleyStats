@@ -1,3 +1,4 @@
+import { registrationSummary } from "@/utils/categoryRegistration";
 import React from "react";
 import { router, usePage } from "@inertiajs/react";
 import { Link, Head } from "@inertiajs/react";
@@ -25,7 +26,6 @@ interface Category {
 
 interface  TournamentCategory {
     id_category: number;
-    number_matches: number | "";
     number_teams: number | "";
     teams: PendingTeam[];
 }
@@ -69,7 +69,6 @@ export default function Create({ categories }: Props) {
             status_tournament: statusTournament || null,
             categories: tournamentCategories.map((category) => ({
                 id_category: category.id_category,
-                number_matches: category.number_matches,
                 number_teams: category.number_teams,
                 teams: category.teams,
             })),
@@ -148,7 +147,6 @@ export default function Create({ categories }: Props) {
                                                             {
                                                                 id_category:
                                                                     category.id_category,
-                                                                number_matches: "",
                                                                 number_teams: "",
                                                                 teams: [],
                                                             },
@@ -174,36 +172,6 @@ export default function Create({ categories }: Props) {
 
                                                 {selected && (
                                                     <div className="mt-3 ml-6 space-y-3">
-                                                        <div>
-                                                            <Label
-                                                                text="Partidos previstos"
-                                                                htmlFor={`number_matches_${category.id_category}`}
-                                                            />
-                                                            <Input
-                                                                id={`number_matches_${category.id_category}`}
-                                                                type="number"
-                                                                min="0"
-                                                                value={selected.number_matches}
-                                                                onChange={(e) => {
-                                                                    const value =
-                                                                        e.target.value === ""
-                                                                            ? ""
-                                                                            : Number(e.target.value);
-
-                                                                    setTournamentCategories(
-                                                                        tournamentCategories.map((item) =>
-                                                                            item.id_category === category.id_category
-                                                                                ? {
-                                                                                    ...item,
-                                                                                    number_matches: value,
-                                                                                }
-                                                                                : item
-                                                                        )
-                                                                    );
-                                                                }}
-                                                                required
-                                                            />
-                                                        </div>
 
                                                         <div>
                                                             <Label
@@ -232,10 +200,15 @@ export default function Create({ categories }: Props) {
                                                                         )
                                                                     );
                                                                 }}
-                                                                required
                                                             />
                                                         </div>
-                                                        <Button type="button" variant="secondary" onClick={() => setEditing({ categoryId: category.id_category, index: selected.teams.length })}>Cargar equipo</Button>
+                                                        <p>{registrationSummary({
+                                                            teams_count: selected.teams.length,
+                                                            possible_matches: selected.teams.length * (selected.teams.length - 1) / 2,
+                                                            team_limit: selected.number_teams === "" ? null : selected.number_teams,
+                                                            registration_closed: false,
+                                                        })}</p>
+                                                        <Button type="button" variant="secondary" disabled={selected.number_teams !== "" && selected.teams.length >= selected.number_teams} onClick={() => setEditing({ categoryId: category.id_category, index: selected.teams.length })}>Cargar equipo</Button>
                                                         <ul className="space-y-2">
                                                             {selected.teams.map((team, index) => <li key={index} className="flex flex-wrap items-center gap-2">
                                                                 <span>{team.name_team || 'Equipo sin nombre'}</span>
