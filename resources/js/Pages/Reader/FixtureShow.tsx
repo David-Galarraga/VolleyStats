@@ -5,6 +5,7 @@ import { Button, Text, Icon } from "@/Components/Atoms";
 
 interface Tournament { id: number; name_tournament: string; }
 interface Team { id: number; name_team: string; }
+interface MatchResult { sets_local: number; sets_visitor: number; }
 interface Game {
     id: number;
     date: string;
@@ -12,6 +13,7 @@ interface Game {
     team_local?: Team;
     team_visitor?: Team;
     result?: string;
+    match_result?: MatchResult | null;
 }
 interface Fixture {
     id: number;
@@ -64,7 +66,7 @@ export default function FixtureShow({ fixture }: Props) {
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 font-medium">{game.team_local?.name_team || "-"}</td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{game.team_visitor?.name_team || "-"}</td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{game.time ? game.time.slice(0,5) : "-"}</td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{game.result || "-"}</td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{game.match_result ? `${game.match_result.sets_local}-${game.match_result.sets_visitor}` : game.result || "-"}</td>
                         </tr>
                     ))}
                 </tbody>

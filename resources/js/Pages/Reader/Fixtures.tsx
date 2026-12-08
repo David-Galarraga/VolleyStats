@@ -1,5 +1,5 @@
 import React from "react";
-import { Head, Link } from "@inertiajs/react";
+import { Head, Link, router } from "@inertiajs/react";
 import PublicLayout from "@/Layouts/PublicLayout";
 import { Button, Input, Select, Text } from "@/Components/Atoms";
 
@@ -13,6 +13,11 @@ interface Team {
     name_team: string;
 }
 
+interface MatchResult {
+    sets_local: number;
+    sets_visitor: number;
+}
+
 interface Game {
     id: number;
     date: string;
@@ -20,6 +25,7 @@ interface Game {
     team_local?: Team;
     team_visitor?: Team;
     result?: string;
+    match_result?: MatchResult | null;
 }
 
 interface Fixture {
@@ -35,6 +41,8 @@ interface Fixture {
 
 interface Props {
     fixtures: Fixture[];
+    tournaments: Tournament[];
+    selectedTournamentId: number | null;
 }
 
 const statusLabels: Record<string, string> = {
@@ -55,30 +63,25 @@ const formatDate = (iso: string) => {
 const sortByTime = (games: Game[]) =>
     [...games].sort((a, b) => (a.time || "").localeCompare(b.time || ""));
 
-export default function Fixtures({ fixtures }: Props) {
+export default function Fixtures({ fixtures, tournaments, selectedTournamentId }: Props) {
     const [search, setSearch] = React.useState("");
-    const [tournamentFilter, setTournamentFilter] = React.useState<number | "">("");
-
-    const tournaments = React.useMemo(() => {
-        const map = new Map<number, string>();
-        fixtures.forEach((fixture) => {
-            if (fixture.tournament) {
-                map.set(fixture.tournament.id, fixture.tournament.name_tournament);
-            }
-        });
-        return [...map.entries()];
-    }, [fixtures]);
 
     const visibleFixtures = React.useMemo(() => {
         const term = search.trim().toLowerCase();
         return fixtures.filter(
             (fixture) =>
-                (tournamentFilter === "" || fixture.id_tournament === tournamentFilter) &&
                 (term === "" ||
                     fixture.name_fixture.toLowerCase().includes(term) ||
                     (fixture.tournament?.name_tournament ?? "").toLowerCase().includes(term))
         );
-    }, [fixtures, search, tournamentFilter]);
+    }, [fixtures, search]);
+
+    const handleTournamentChange = (value: string) => {
+        router.get(route("lector.fixtures.index"), value ? { tournament: value } : {}, {
+            preserveScroll: true,
+            replace: true,
+        });
+    };
 
     return (
         <PublicLayout>
@@ -89,43 +92,39 @@ export default function Fixtures({ fixtures }: Props) {
                         <div className="p-6 sm:p-8">
                             <Text variant="h1" color="primary">Fixtures</Text>
                             <Text variant="p" className="mt-2 text-slate-600">
-                                Próximos partidos programados.
+                                Consulta partidos anteriores y proximos por torneo.
                             </Text>
                         </div>
                     </section>
 
                     <section className="overflow-hidden rounded-lg border-t-4 border-indigo-400 bg-white shadow-md">
                         <div className="border-b border-slate-100 px-5 py-5 sm:px-8">
-                            <Text variant="h2" color="primary">Fixtures futuros</Text>
+                            <Text variant="h2" color="primary">Fixtures y partidos</Text>
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 px-5 pt-5 sm:grid-cols-2 sm:px-8">
-                            <Input
-                                type="search"
-                                value={search}
-                                onChange={(event) => setSearch(event.target.value)}
-                                placeholder="Buscar por fixture o torneo…"
-                                aria-label="Buscar fixtures"
-                            />
                             <Select
-                                value={tournamentFilter}
-                                onChange={(event) =>
-                                    setTournamentFilter(
-                                        event.target.value === "" ? "" : Number(event.target.value)
-                                    )
-                                }
-                                aria-label="Filtrar por torneo"
+                                value={selectedTournamentId ?? ""}
+                                onChange={(event) => handleTournamentChange(event.target.value)}
+                                aria-label="Seleccionar torneo"
                             >
-                                <option value="">Todos los torneos</option>
-                                {tournaments.map(([id, name]) => (
-                                    <option key={id} value={id}>
-                                        {name}
+                                <option value="">Selecciona un torneo</option>
+                                {tournaments.map((tournament) => (
+                                    <option key={tournament.id} value={tournament.id}>
+                                        {tournament.name_tournament}
                                     </option>
                                 ))}
                             </Select>
+                            {selectedTournamentId && <Input
+                                type="search"
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                                placeholder="Buscar por fixture..."
+                                aria-label="Buscar fixtures"
+                            />}
                         </div>
 
-                        <div className="space-y-6 p-5 sm:p-8">
+                        {selectedTournamentId ? <div className="space-y-6 p-5 sm:p-8">
                             {visibleFixtures.length > 0 ? (
                                 visibleFixtures.map((fixture) => (
                                     <div key={fixture.id} className="rounded-lg border border-slate-200 p-4">
@@ -157,7 +156,9 @@ export default function Fixtures({ fixtures }: Props) {
                                                         {game.team_local?.name_team ?? "-"} vs{" "}
                                                         {game.team_visitor?.name_team ?? "-"} —{" "}
                                                         {game.time ? game.time.slice(0, 5) : "-"}
-                                                        {game.result ? ` (${game.result})` : ""}
+                                                        {game.match_result
+                                                            ? ` (${game.match_result.sets_local}-${game.match_result.sets_visitor})`
+                                                            : game.result ? ` (${game.result})` : ""}
                                                     </li>
                                                 ))}
                                             </ul>
@@ -171,11 +172,11 @@ export default function Fixtures({ fixtures }: Props) {
                             ) : (
                                 <p className="py-8 text-center text-sm text-slate-600">
                                     {fixtures.length === 0
-                                        ? "No hay fixtures futuros programados."
-                                        : "Sin resultados para los filtros aplicados."}
+                                        ? "Este torneo no tiene fixtures."
+                                        : "No hay coincidencias para la busqueda."}
                                 </p>
                             )}
-                        </div>
+                        </div> : <p className="p-8 text-center text-sm text-slate-600">Selecciona un torneo para ver sus fixtures y partidos.</p>}
                     </section>
                 </div>
             </div>

@@ -53,17 +53,14 @@ export default function ReaderIndex({ combinations, selectedCombination, standin
     }, [combinations]);
 
     React.useEffect(() => {
-        setTournamentId(
-            selectedCombination?.tournament_id ?? tournaments[0]?.tournament_id ?? null
-        );
+        setTournamentId(selectedCombination?.tournament_id ?? null);
     }, [selectedCombination?.value, tournaments]);
 
     React.useEffect(() => {
         setSearch("");
     }, [selectedCombination?.value]);
 
-    const activeTournamentId =
-        tournamentId ?? selectedCombination?.tournament_id ?? tournaments[0]?.tournament_id ?? null;
+    const activeTournamentId = tournamentId ?? selectedCombination?.tournament_id ?? null;
 
     const categories = React.useMemo(
         () => combinations.filter((item) => item.tournament_id === activeTournamentId),
@@ -112,15 +109,14 @@ export default function ReaderIndex({ combinations, selectedCombination, standin
                         {tournaments.length > 0 && (
                             <div className="space-y-4 px-5 pt-5 sm:px-8">
                                 <div>
-                                    <label htmlFor="reader-tournament" className="mb-2 block text-sm font-medium text-slate-700">
-                                        Torneo
-                                    </label>
+                                    <label htmlFor="reader-tournament" className="mb-2 block text-sm font-medium text-slate-700">Torneo</label>
                                     <Select
                                         id="reader-tournament"
                                         value={activeTournamentId ?? ""}
                                         onChange={(event) => handleTournamentChange(event.target.value)}
                                         className="max-w-xl"
                                     >
+                                        <option value="">Selecciona un torneo</option>
                                         {tournaments.map((item) => (
                                             <option key={item.tournament_id} value={item.tournament_id}>
                                                 {item.tournament_name}
@@ -195,9 +191,7 @@ export default function ReaderIndex({ combinations, selectedCombination, standin
                             )
                         ) : (
                             <p className="px-5 py-8 text-center text-sm text-slate-600 sm:px-8">
-                                {categories.length > 0
-                                    ? "Seleccioná una categoría para ver su tabla de posiciones."
-                                    : "Todavía no hay categorías asociadas a torneos para mostrar."}
+                                {activeTournamentId ? "Selecciona una categoria para ver su tabla de posiciones." : tournaments.length > 0 ? "Selecciona un torneo para ver sus posiciones y cruces." : "No hay categorias asociadas a torneos para mostrar."}
                             </p>
                         )}
                     </section>

@@ -20,7 +20,6 @@ export default function Authenticated({
     const navigation = isAdmin
         ? [
               { name: 'Posiciones', href: route('standings.index'), pattern: 'standings.*' },
-              { name: 'Equipos', href: route('teams.index'), pattern: 'teams.index' },
               {
                   name: 'Torneos',
                   href: route('tournaments.index'),

@@ -42,8 +42,31 @@ class StandingsService
     {
         $combinations = $this->combinations();
 
-        $selected = $combinations->firstWhere('value', $requested)
-            ?? $combinations->first();
+        $selected = $combinations->firstWhere('value', $requested);
+
+        if (! $selected) {
+            $tournamentIds = $combinations->pluck('tournament_id')->unique();
+            $today = now()->toDateString();
+            $defaultTournamentId = Tournament::query()
+                ->whereIn('id', $tournamentIds)
+                ->where('status_tournament', 'in_progress')
+                ->orderByDesc('start_date')
+                ->value('id');
+
+            if (! $defaultTournamentId) {
+                $defaultTournamentId = Tournament::query()
+                    ->whereIn('id', $tournamentIds)
+                    ->where('start_date', '>=', $today)
+                    ->where(function ($query) {
+                        $query->whereNull('status_tournament')
+                            ->orWhere('status_tournament', 'scheduled');
+                    })
+                    ->orderBy('start_date')
+                    ->value('id');
+            }
+
+            $selected = $combinations->firstWhere('tournament_id', (int) $defaultTournamentId);
+        }
 
         $standings = $selected
             ? $this->calculate($selected['tournament_id'], $selected['category_id'])

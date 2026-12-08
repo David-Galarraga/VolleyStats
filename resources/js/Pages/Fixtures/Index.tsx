@@ -23,6 +23,8 @@ interface Fixture {
 
 interface Props {
     fixtures: Fixture[];
+    tournaments: Tournament[];
+    selectedTournamentId: number | null;
 }
 
 const statusLabels: Record<string, string> = {
@@ -40,28 +42,15 @@ const formatDate = (iso: string) => {
     return `${day}/${month}/${year}`;
 };
 
-export default function Index({ fixtures }: Props) {
+export default function Index({ fixtures, tournaments, selectedTournamentId }: Props) {
     const [search, setSearch] = React.useState("");
-    const [tournamentFilter, setTournamentFilter] = React.useState<
-        number | ""
-    >("");
     const [statusFilter, setStatusFilter] = React.useState<string>("");
-
-    const tournaments = React.useMemo(() => {
-        const map = new Map<number, string>();
-        fixtures.forEach((f) => {
-            if (f.tournament) map.set(f.tournament.id, f.tournament.name_tournament);
-        });
-        return [...map.entries()];
-    }, [fixtures]);
 
     const visibleFixtures = React.useMemo(() => {
         const term = search.trim().toLowerCase();
         return [...fixtures]
             .filter(
                 (f) =>
-                    (tournamentFilter === "" ||
-                        f.id_tournament === tournamentFilter) &&
                     (statusFilter === "" ||
                         f.status_fixture === statusFilter) &&
                     (term === "" ||
@@ -71,7 +60,14 @@ export default function Index({ fixtures }: Props) {
                             .includes(term))
             )
             .sort((a, b) => a.start_date.localeCompare(b.start_date));
-    }, [fixtures, search, tournamentFilter, statusFilter]);
+    }, [fixtures, search, statusFilter]);
+
+    const handleTournamentChange = (value: string) => {
+        router.get(route("fixtures.index"), value ? { tournament: value } : {}, {
+            preserveScroll: true,
+            replace: true,
+        });
+    };
 
     const groupedFixtures = React.useMemo(() => {
         const groups = new Map<
@@ -141,20 +137,14 @@ export default function Index({ fixtures }: Props) {
                                     aria-label="Buscar fixtures por nombre o torneo"
                                 />
                                 <Select
-                                    value={tournamentFilter}
-                                    onChange={(e) =>
-                                        setTournamentFilter(
-                                            e.target.value === ""
-                                                ? ""
-                                                : Number(e.target.value)
-                                        )
-                                    }
+                                    value={selectedTournamentId ?? ""}
+                                    onChange={(e) => handleTournamentChange(e.target.value)}
                                     aria-label="Filtrar fixtures por torneo"
                                 >
-                                    <option value="">Todos los torneos</option>
-                                    {tournaments.map(([id, name]) => (
-                                        <option key={id} value={id}>
-                                            {name}
+                                    <option value="">Selecciona un torneo</option>
+                                    {tournaments.map((tournament) => (
+                                        <option key={tournament.id} value={tournament.id}>
+                                            {tournament.name_tournament}
                                         </option>
                                     ))}
                                 </Select>
@@ -176,8 +166,8 @@ export default function Index({ fixtures }: Props) {
                                 </Select>
                             </div>
 
-                            <div className="space-y-8">
-                                {groupedFixtures.map(
+                            {selectedTournamentId ? <div className="space-y-8">
+                                {groupedFixtures.length > 0 ? groupedFixtures.map(
                                     ([tournamentId, group]) => (
                                         <div key={tournamentId}>
                                             <Text
@@ -293,18 +283,9 @@ export default function Index({ fixtures }: Props) {
                                             </div>
                                         </div>
                                     )
-                                )}
-                            </div>
+                                ) : <p className="py-8 text-center text-sm text-slate-600">Este torneo no tiene fixtures.</p>}
+                            </div> : <p className="py-8 text-center text-sm text-slate-600">Selecciona un torneo para ver sus fixtures y partidos.</p>}
 
-                            {visibleFixtures.length === 0 && (
-                                <div className="text-center py-8">
-                                    <Text variant="p" color="secondary">
-                                        {fixtures.length === 0
-                                            ? "No hay fixtures registrados."
-                                            : "Sin resultados para los filtros aplicados."}
-                                    </Text>
-                                </div>
-                            )}
                         </div>
                     </div>
                 </div>
