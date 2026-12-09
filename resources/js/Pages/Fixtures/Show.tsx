@@ -257,6 +257,11 @@ export default function Show({ fixture }: Props) {
                                 <Text variant="h3" color="primary">
                                     Disponibilidad de equipos
                                 </Text>
+                                <p className="mt-1 text-sm text-gray-500">
+                                    Las franjas son restricciones. Los equipos
+                                    sin franjas están disponibles durante todo
+                                    el fixture.
+                                </p>
                                 {fixture.availabilities.length > 0 ? (
                                     <div className="mt-3 space-y-4">
                                         {availabilitiesByDay.groups.map(
@@ -300,7 +305,8 @@ export default function Show({ fixture }: Props) {
                                                         </ul>
                                                     ) : (
                                                         <p className="mt-1 text-sm text-gray-500">
-                                                            Sin franjas.
+                                                            Sin franjas declaradas
+                                                            para este día.
                                                         </p>
                                                     )}
                                                 </div>
@@ -347,7 +353,8 @@ export default function Show({ fixture }: Props) {
                                         color="secondary"
                                         className="mt-3"
                                     >
-                                        Sin disponibilidad registrada.
+                                        Todos los equipos están disponibles sin
+                                        restricciones.
                                     </Text>
                                 )}
                             </div>

@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\Fixture;
+use App\Models\Team;
 use App\Models\TeamAvailability;
+use Illuminate\Database\Eloquent\Collection;
 
 class AvailabilityService
 {
@@ -72,15 +74,42 @@ class AvailabilityService
     }
 
     /**
-     * Whether a team has at least one availability window on a given date
-     * that contains the given time.
+     * Whether a team has any availability window in the fixture.
+     *
+     * Un equipo con al menos una franja queda restringido a ellas. Si no
+     * tiene ninguna, se considera disponible durante todo el fixture.
      */
-    public static function teamHasWindow(Fixture $fixture, int $teamId, string $date, string $time): bool
+    public static function teamHasRestrictions(Fixture $fixture, int $teamId): bool
+    {
+        return $fixture->availabilities()
+            ->where('id_team', $teamId)
+            ->exists();
+    }
+
+    /**
+     * Availability windows declared by a team for a given date.
+     */
+    public static function windowsForTeam(Fixture $fixture, int $teamId, string $date): Collection
     {
         return $fixture->availabilities()
             ->where('id_team', $teamId)
             ->where('date', $date)
-            ->get()
+            ->get();
+    }
+
+    /**
+     * Whether a team can play at the given date and time.
+     *
+     * Los equipos sin restricciones están disponibles siempre. Los equipos
+     * con franjas solo pueden jugar dentro de ellas y en los días declarados.
+     */
+    public static function teamIsAvailable(Fixture $fixture, int $teamId, string $date, string $time): bool
+    {
+        if (! self::teamHasRestrictions($fixture, $teamId)) {
+            return true;
+        }
+
+        return self::windowsForTeam($fixture, $teamId, $date)
             ->contains(fn (TeamAvailability $window) => self::windowContainsTime(
                 $window->start_time,
                 $window->end_time,
@@ -89,46 +118,77 @@ class AvailabilityService
     }
 
     /**
-     * IDs of teams (other than the local team) whose availability overlaps
-     * with at least one window of the local team on the given date.
+     * Whether two teams can face each other on the given date under their
+     * availability restrictions.
+     */
+    public static function teamIsCompatible(Fixture $fixture, int $localTeamId, int $visitorTeamId, string $date): bool
+    {
+        $localRestricted = self::teamHasRestrictions($fixture, $localTeamId);
+        $visitorRestricted = self::teamHasRestrictions($fixture, $visitorTeamId);
+
+        if (! $localRestricted && ! $visitorRestricted) {
+            return true;
+        }
+
+        $localWindows = $localRestricted
+            ? self::windowsForTeam($fixture, $localTeamId, $date)
+            : null;
+        $visitorWindows = $visitorRestricted
+            ? self::windowsForTeam($fixture, $visitorTeamId, $date)
+            : null;
+
+        if ($localWindows?->isEmpty() || $visitorWindows?->isEmpty()) {
+            return false;
+        }
+
+        if (! $localWindows || ! $visitorWindows) {
+            return true;
+        }
+
+        foreach ($localWindows as $localWindow) {
+            foreach ($visitorWindows as $visitorWindow) {
+                if (self::overlaps(
+                    $localWindow->start_time,
+                    $localWindow->end_time,
+                    $visitorWindow->start_time,
+                    $visitorWindow->end_time
+                )) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * IDs of confirmed teams in the local team's category that are compatible
+     * with the local team on the given date.
      *
      * Lógica espejo en resources/js/utils/availability.ts::compatibleOpponentIds.
-     * Mantener ambas sincronizadas (overlaps semiabierto).
+     * Mantener ambas sincronizadas.
      *
      * @return array<int, int>
      */
     public static function compatibleOpponentIds(Fixture $fixture, int $localTeamId, string $date): array
     {
-        $localWindows = $fixture->availabilities()
-            ->where('id_team', $localTeamId)
-            ->where('date', $date)
-            ->get();
+        $localTeam = Team::find($localTeamId);
 
-        if ($localWindows->isEmpty()) {
+        if (! $localTeam) {
             return [];
         }
 
-        $others = $fixture->availabilities()
-            ->where('id_team', '!=', $localTeamId)
-            ->where('date', $date)
-            ->get();
-
-        $compatible = [];
-
-        foreach ($others as $window) {
-            foreach ($localWindows as $localWindow) {
-                if (self::overlaps(
-                    $localWindow->start_time,
-                    $localWindow->end_time,
-                    $window->start_time,
-                    $window->end_time
-                )) {
-                    $compatible[$window->id_team] = true;
-                    break;
-                }
-            }
-        }
-
-        return array_keys($compatible);
+        return Team::forCompetition($fixture->id_tournament)
+            ->where('id_category', $localTeam->id_category)
+            ->where('id', '!=', $localTeamId)
+            ->pluck('id')
+            ->filter(fn (int $teamId) => self::teamIsCompatible(
+                $fixture,
+                $localTeamId,
+                $teamId,
+                $date
+            ))
+            ->values()
+            ->all();
     }
 }

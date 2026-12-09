@@ -94,7 +94,7 @@ class GameAvailabilityTest extends TestCase
         ]);
     }
 
-    private function postGame(Fixture $fixture, Team $local, Team $visitor, Referee $referee, string $time): TestResponse
+    private function postGame(Fixture $fixture, Team $local, Team $visitor, Referee $referee, string $time, ?string $date = null): TestResponse
     {
         return $this->post('/games', [
             'id_tournament' => $fixture->id_tournament,
@@ -104,7 +104,7 @@ class GameAvailabilityTest extends TestCase
             'id_team_visitor' => $visitor->id,
             'id_referee' => $referee->id,
             'phase' => 'regular',
-            'date' => $this->saturday,
+            'date' => $date ?? $this->saturday,
             'time' => $time,
         ]);
     }
@@ -123,7 +123,7 @@ class GameAvailabilityTest extends TestCase
             ->assertSessionHasErrors('id_team_visitor');
     }
 
-    public function test_store_rejects_local_without_availability(): void
+    public function test_store_accepts_local_without_availability(): void
     {
         $fixture = $this->createFixture();
         $local = $this->createTeam('Equipo A');
@@ -133,6 +133,86 @@ class GameAvailabilityTest extends TestCase
         $this->addAvailability($fixture, $visitor, '10:00', '18:00', $this->saturday);
 
         $this->postGame($fixture, $local, $visitor, $referee, '15:00')
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('fixtures.show', $fixture));
+
+        $this->assertDatabaseHas('games', [
+            'id_team_local' => $local->id,
+            'id_team_visitor' => $visitor->id,
+            'time' => '15:00',
+        ]);
+    }
+
+    public function test_store_accepts_game_when_neither_team_has_availability(): void
+    {
+        $fixture = $this->createFixture();
+        $local = $this->createTeam('Equipo A');
+        $visitor = $this->createTeam('Equipo B');
+        $referee = $this->createReferee();
+
+        $this->postGame($fixture, $local, $visitor, $referee, '15:00')
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('fixtures.show', $fixture));
+
+        $this->assertDatabaseHas('games', [
+            'id_team_local' => $local->id,
+            'id_team_visitor' => $visitor->id,
+            'time' => '15:00',
+        ]);
+    }
+
+    public function test_store_rejects_unrestricted_local_outside_visitor_window(): void
+    {
+        $fixture = $this->createFixture();
+        $local = $this->createTeam('Equipo A');
+        $visitor = $this->createTeam('Equipo B');
+        $referee = $this->createReferee();
+
+        $this->addAvailability($fixture, $visitor, '14:00', '17:00', $this->saturday);
+
+        $this->postGame($fixture, $local, $visitor, $referee, '18:00')
+            ->assertSessionHasErrors('id_team_visitor');
+    }
+
+    public function test_store_rejects_team_restricted_to_another_day(): void
+    {
+        $fixture = $this->createFixture();
+        $local = $this->createTeam('Equipo A');
+        $visitor = $this->createTeam('Equipo B');
+        $referee = $this->createReferee();
+
+        $this->addAvailability($fixture, $local, '14:00', '17:00', $this->saturday);
+
+        $this->postGame($fixture, $local, $visitor, $referee, '15:00', $this->sunday)
+            ->assertSessionHasErrors('id_team_local');
+    }
+
+    public function test_store_accepts_time_in_any_of_multiple_windows(): void
+    {
+        $fixture = $this->createFixture();
+        $local = $this->createTeam('Equipo A');
+        $visitor = $this->createTeam('Equipo B');
+        $referee = $this->createReferee();
+
+        $this->addAvailability($fixture, $local, '10:00', '12:00', $this->saturday);
+        $this->addAvailability($fixture, $local, '14:00', '16:00', $this->saturday);
+
+        $this->postGame($fixture, $local, $visitor, $referee, '15:00')
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('fixtures.show', $fixture));
+    }
+
+    public function test_store_rejects_time_in_gap_between_multiple_windows(): void
+    {
+        $fixture = $this->createFixture();
+        $local = $this->createTeam('Equipo A');
+        $visitor = $this->createTeam('Equipo B');
+        $referee = $this->createReferee();
+
+        $this->addAvailability($fixture, $local, '10:00', '12:00', $this->saturday);
+        $this->addAvailability($fixture, $local, '14:00', '16:00', $this->saturday);
+
+        $this->postGame($fixture, $local, $visitor, $referee, '13:00')
             ->assertSessionHasErrors('id_team_local');
     }
 

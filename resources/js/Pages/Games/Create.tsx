@@ -6,11 +6,12 @@ import { Button, Text, Input, Label, Select, Icon } from "@/Components/Atoms";
 import FormErrors from "@/Components/FormErrors";
 import {
     compatibleOpponentIds,
-    windowsForTeam,
-    intersection,
+    compatibleTimeRanges,
+    isTeamRestricted,
     toMinutes,
     fromMinutes,
     type Availability,
+    type TimeRange,
 } from "@/utils/availability";
 
 interface Category {
@@ -97,69 +98,76 @@ export default function Create({ tournaments, teams, fixture, availabilities = [
         [teams, idCategory]
     );
 
-    const filteringActive = availabilities.length > 0;
+    const hasAnyAvailability = availabilities.length > 0;
 
     const compatibleIds = React.useMemo(() => {
-        if (!filteringActive || !idTeamLocal) return null;
+        if (!idTeamLocal) return null;
         return compatibleOpponentIds(
             availabilities,
             Number(idTeamLocal),
-            date
+            date,
+            availableTeams.map((team) => team.id)
         );
-    }, [filteringActive, idTeamLocal, date, availabilities]);
+    }, [idTeamLocal, date, availabilities, availableTeams]);
 
-    const overlapRange = React.useMemo(() => {
-        if (!filteringActive || !idTeamLocal || !idTeamVisitor) return null;
+    const hasTimeRestrictions = React.useMemo(() => {
+        if (!idTeamLocal || !idTeamVisitor) return false;
 
-        const local = windowsForTeam(
+        return (
+            isTeamRestricted(availabilities, Number(idTeamLocal)) ||
+            isTeamRestricted(availabilities, Number(idTeamVisitor))
+        );
+    }, [availabilities, idTeamLocal, idTeamVisitor]);
+
+    const allowedRanges = React.useMemo<TimeRange[] | null>(() => {
+        if (!hasTimeRestrictions || !idTeamLocal || !idTeamVisitor) {
+            return null;
+        }
+
+        return compatibleTimeRanges(
             availabilities,
             Number(idTeamLocal),
-            date
-        );
-        const visitor = windowsForTeam(
-            availabilities,
             Number(idTeamVisitor),
             date
         );
+    }, [
+        hasTimeRestrictions,
+        idTeamLocal,
+        idTeamVisitor,
+        date,
+        availabilities,
+    ]);
 
-        let minStart: number | null = null;
-        let maxEnd: number | null = null;
-
-        for (const localWindow of local) {
-            for (const visitorWindow of visitor) {
-                const inter = intersection(localWindow, visitorWindow);
-                if (!inter) continue;
-
-                const start = toMinutes(inter.start);
-                const end = toMinutes(inter.end);
-
-                if (minStart === null || start < minStart) minStart = start;
-                if (maxEnd === null || end > maxEnd) maxEnd = end;
-            }
-        }
-
-        if (minStart === null || maxEnd === null) return null;
-
-        return { start: fromMinutes(minStart), end: fromMinutes(maxEnd) };
-    }, [filteringActive, idTeamLocal, idTeamVisitor, date, availabilities]);
+    const timeMin =
+        allowedRanges && allowedRanges.length > 0
+            ? allowedRanges[0].start
+            : undefined;
+    const timeMax =
+        allowedRanges && allowedRanges.length > 0
+            ? fromMinutes(
+                  toMinutes(allowedRanges[allowedRanges.length - 1].end) - 1
+              )
+            : undefined;
 
     React.useEffect(() => {
-        if (!filteringActive) return;
         if (idTeamVisitor && compatibleIds && !compatibleIds.has(Number(idTeamVisitor))) {
             setIdTeamVisitor("");
         }
     }, [compatibleIds]);
 
     React.useEffect(() => {
-        if (!overlapRange) return;
-        if (
-            !time ||
-            toMinutes(time) < toMinutes(overlapRange.start) ||
-            toMinutes(time) >= toMinutes(overlapRange.end)
-        ) {
-            setTime(overlapRange.start);
+        if (!allowedRanges || allowedRanges.length === 0) return;
+
+        const inside = allowedRanges.some(
+            (range) =>
+                toMinutes(time) >= toMinutes(range.start) &&
+                toMinutes(time) < toMinutes(range.end)
+        );
+
+        if (!time || !inside) {
+            setTime(allowedRanges[0].start);
         }
-    }, [overlapRange]);
+    }, [allowedRanges, time]);
 
     React.useEffect(() => {
         if (
@@ -176,7 +184,7 @@ export default function Create({ tournaments, teams, fixture, availabilities = [
 
     const isVisitorDisabled = (teamId: number) => {
         if (teamId === Number(idTeamLocal)) return true;
-        if (filteringActive && compatibleIds) {
+        if (compatibleIds) {
             return !compatibleIds.has(teamId);
         }
         return false;
@@ -413,11 +421,10 @@ export default function Create({ tournaments, teams, fixture, availabilities = [
                                             ))}
                                         </Select>
                                     </div>
-                                    {filteringActive && (
+                                    {hasAnyAvailability && (
                                         <p className="mt-1 text-xs text-gray-500">
-                                            Solo se listan los equipos con
-                                            franja horaria compatible con el
-                                            local.
+                                            Solo se limitan los equipos con
+                                            disponibilidad restringida.
                                         </p>
                                     )}
                                 </div>
@@ -474,19 +481,30 @@ export default function Create({ tournaments, teams, fixture, availabilities = [
                                             id="time"
                                             type="time"
                                             value={time}
-                                            min={overlapRange?.start}
-                                            max={overlapRange?.end}
+                                            min={timeMin}
+                                            max={timeMax}
                                             onChange={(e) =>
                                                 setTime(e.target.value)
                                             }
                                             required
                                         />
                                     </div>
-                                    {overlapRange && (
+                                    {allowedRanges && allowedRanges.length > 0 && (
                                         <p className="mt-1 text-xs text-gray-500">
-                                            Franja compatible:{" "}
-                                            {overlapRange.start} a{" "}
-                                            {overlapRange.end}.
+                                            Franjas compatibles:{" "}
+                                            {allowedRanges
+                                                .map(
+                                                    (range) =>
+                                                        `${range.start} a ${range.end}`
+                                                )
+                                                .join(", ")}
+                                            .
+                                        </p>
+                                    )}
+                                    {allowedRanges && allowedRanges.length === 0 && (
+                                        <p className="mt-1 text-xs text-red-600">
+                                            No hay coincidencia horaria entre las
+                                            restricciones de ambos equipos.
                                         </p>
                                     )}
                                 </div>
