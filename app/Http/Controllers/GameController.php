@@ -237,19 +237,24 @@ class GameController extends Controller
             $rules['id_team_local'][] = $teamMatchesCategory('local');
             $rules['id_team_visitor'][] = $teamMatchesCategory('visitante');
 
-            if ($fixture->availabilities()->exists()) {
-                $rules['id_team_local'][] = function ($attribute, $value, $fail) use ($fixture) {
-                    if (! AvailabilityService::teamHasWindow($fixture, (int) $value, request('date'), request('time'))) {
-                        $fail('El equipo local no tiene disponibilidad en esa fecha y hora.');
-                    }
-                };
+            $teamAvailabilityRule = function (string $side) use ($fixture) {
+                return function ($attribute, $value, $fail) use ($fixture, $side) {
+                    $date = request('date');
+                    $time = request('time');
 
-                $rules['id_team_visitor'][] = function ($attribute, $value, $fail) use ($fixture) {
-                    if (! AvailabilityService::teamHasWindow($fixture, (int) $value, request('date'), request('time'))) {
-                        $fail('El equipo visitante no tiene disponibilidad en esa fecha y hora.');
+                    // Las reglas base ya se encargan de fecha/hora inválidas.
+                    if (! is_string($date) || ! is_string($time)) {
+                        return;
+                    }
+
+                    if (! AvailabilityService::teamIsAvailable($fixture, (int) $value, $date, $time)) {
+                        $fail("El equipo {$side} no está disponible en esa fecha y hora según sus franjas cargadas.");
                     }
                 };
-            }
+            };
+
+            $rules['id_team_local'][] = $teamAvailabilityRule('local');
+            $rules['id_team_visitor'][] = $teamAvailabilityRule('visitante');
         }
 
         if ($request->filled('playoff_match_id')) {

@@ -185,6 +185,13 @@ export default function Availabilities({
                             <div className="mb-10 rounded-md border border-yellow-300 bg-yellow-50 px-4 py-3 text-sm text-gray-700">
                                 Sábado {formatDate(fixture.start_date)} y domingo{" "}
                                 {formatDate(fixture.end_date)}.
+                                <p className="mt-2">
+                                    Las franjas son restricciones: si un equipo
+                                    no tiene ninguna franja en este fixture, se
+                                    considera disponible todo el tiempo. Si
+                                    tiene al menos una, solo podrá jugar dentro
+                                    de ellas y en los días declarados.
+                                </p>
                             </div>
 
                             <form
