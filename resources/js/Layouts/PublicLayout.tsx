@@ -12,7 +12,7 @@ const navigation = [
 export default function PublicLayout({ children }: PropsWithChildren) {
     const canLogin = route().has('login');
     // En mobile el navbar suma una segunda fila de navegación.
-    const { hidden, show } = useAutoHideOnScroll({ topOffset: 112 });
+    const { hidden, show } = useAutoHideOnScroll({ topOffset: 128 });
 
     const navItems = navigation.map((item) => (
         <NavLink
@@ -44,7 +44,7 @@ export default function PublicLayout({ children }: PropsWithChildren) {
                         <div className="flex shrink-0 items-center gap-2">
                             {canLogin && (
                                 <Link href={route('login')}>
-                                    <Button variant="primary" size="sm">
+                                    <Button variant="primary" size="md">
                                         Ingresar
                                     </Button>
                                 </Link>
