@@ -262,27 +262,27 @@ export default function PlayoffBracket({ matches, canManage = false, busy = fals
                             style={{ left: column * (COLUMN_WIDTH + COLUMN_GAP), top: top + y, width: COLUMN_WIDTH, minHeight: CARD_HEIGHT }}
                         >
                             <div className={`flex items-center justify-between border-b px-3 py-1.5 ${layout.cup === "gold" ? "border-yellow-200 bg-yellow-50" : "border-slate-200 bg-slate-50"}`}>
-                                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600">{match.stage === "3er puesto" ? "3er puesto" : "Cruce"}</span>
+                                <span className="text-[13px] font-bold uppercase tracking-wide text-slate-600">{match.stage === "3er puesto" ? "3er puesto" : "Cruce"}</span>
                                 <span className="rounded bg-primary px-2 py-0.5 text-xs font-bold text-white">{match.code}</span>
                             </div>
                             {([ ["a", match.team_a, match.score_a, originA], ["b", match.team_b, match.score_b, originB] ] as const).map(([slot, team, score, origin]) => {
                                 const isWinner = match.winner_side === slot;
                                 return <div key={slot} data-bracket-slot={`${match.id}:${slot}`} className={`flex min-h-9 items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5 last:border-b-0 ${isWinner ? "bg-yellow-50 font-semibold text-primary" : "text-slate-700"}`}>
                                     <span className="min-w-0">
-                                        {origin && <span className="mr-1 block text-[10px] font-medium leading-3 text-slate-500">{origin}</span>}
+                                        {origin && <span className="mr-1 block text-[12px] font-medium leading-4 text-slate-500">{origin}</span>}
                                         <span title={team ?? "Por definir"} className="line-clamp-2 block break-words text-xs leading-4">{team ?? "Por definir"}</span>
                                     </span>
                                     {score !== null && <span className="shrink-0 text-sm font-bold">{score}</span>}
                                 </div>;
                             })}
-                            {match.result === "WO" && <div className="border-t border-slate-100 px-3 py-1 text-right text-[10px] font-bold uppercase tracking-wide text-slate-500">WO</div>}
+                            {match.result === "WO" && <div className="border-t border-slate-100 px-3 py-1 text-right text-[12px] font-bold uppercase tracking-wide text-slate-500">WO</div>}
                             {canManage && <div className="mt-auto flex justify-end gap-2 border-t border-slate-100 px-2 py-1.5">
                                 <Button size="sm" variant="secondary" type="button" disabled={busy} aria-label={`Editar cruce ${match.code}`} onClick={() => onEdit?.(match)}>Editar</Button>
                                 <Button size="sm" variant="danger" type="button" disabled={busy} aria-label={`Eliminar cruce ${match.code}`} onClick={() => onDelete?.(match)}>Eliminar</Button>
                             </div>}
                         </div>
                         {isFinal && layout.cup === "silver" && <div data-champion-for={match.id} className="absolute z-10 rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-center shadow-sm" style={{ left: column * (COLUMN_WIDTH + COLUMN_GAP) + 16, top: top + y + CARD_HEIGHT + 8, width: COLUMN_WIDTH - 32 }}>
-                            <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-600">Campeón de Plata</span>
+                            <span className="block text-[12px] font-bold uppercase tracking-wide text-slate-600">Campeón de Plata</span>
                             <span className="block truncate text-xs font-semibold text-primary">{winningTeam ?? "Por definir"}</span>
                         </div>}
                     </React.Fragment>

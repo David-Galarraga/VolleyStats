@@ -9,7 +9,7 @@ interface AvatarProps {
 const sizeStyles: Record<string, string> = {
     sm: 'h-8 w-8 text-sm',
     md: 'h-14 w-14 text-2xl',
-    lg: 'h-24 w-24 text-[40px]',
+    lg: 'h-24 w-24 text-[42px]',
 };
 
 export default function Avatar({ src, alt, variant = 'md' }: AvatarProps) {
