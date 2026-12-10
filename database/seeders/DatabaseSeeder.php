@@ -31,18 +31,20 @@ class DatabaseSeeder extends Seeder
             ],
         ]);
 
-        $user = User::factory()->create([
-            'name_user' => 'Admin',
-            'email' => 'test@example.com',
-            'id_user_type' => 1,
-            'fecha_creation_user' => now(),
-        ]);
+        $user = User::query()->where('email', 'test@example.com')->first()
+            ?? User::factory()->create([
+                'name_user' => 'Admin',
+                'email' => 'test@example.com',
+                'id_user_type' => 1,
+                'fecha_creation_user' => now(),
+            ]);
 
         $user->assignRole('Administrador');
 
         $this->call([
             CategorySeeder::class,
             TournamentSeeder::class,
+            RemoveTestCategoryAFeminineSeeder::class,
             DelegateSeeder::class,
             TrainerSeeder::class,
             TeamSeeder::class,
@@ -51,6 +53,8 @@ class DatabaseSeeder extends Seeder
             RefereeSeeder::class,
             FixtureSeeder::class,
             GameSeeder::class,
+            CompleteTestTournamentGamesSeeder::class,
+            PlayoffTestSeeder::class,
         ]);
     }
 }
