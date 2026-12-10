@@ -32,8 +32,8 @@ export default function Index({ teams, tournament, category }: Props) {
     const canAdd = !registration.registration_closed &&
         (registration.team_limit === null || registration.teams_count < registration.team_limit);
     const [search, setSearch] = React.useState("");
-    const categoriesUrl = `/tournaments/${tournament.id}/categories`;
-    const base = `${categoriesUrl}/${category.id_category}/teams`;
+    const tournamentUrl = `/tournaments/${tournament.id}`;
+    const base = `${tournamentUrl}/categories/${category.id_category}/teams`;
     const term = search.trim().toLowerCase();
     const visibleTeams = teams.filter(team => team.name_team.toLowerCase().includes(term));
 
@@ -59,9 +59,9 @@ export default function Index({ teams, tournament, category }: Props) {
                         <div className="p-8">
                             {/* Header con botón volver y crear */}
                             <div className="flex items-center justify-between mb-8">
-                                <Link href={categoriesUrl}>
+                                <Link href={tournamentUrl}>
                                     <Button variant="secondary" size="sm">
-                                        <Icon name="chevronLeft" size="sm" /> Volver a categorías
+                                        <Icon name="chevronLeft" size="sm" /> Volver al torneo
                                     </Button>
                                 </Link>
                                 {canAdd && <Link href={base + "/create"}>
