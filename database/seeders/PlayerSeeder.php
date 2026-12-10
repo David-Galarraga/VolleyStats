@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\Player;
 use App\Models\Team;
 use App\Models\Tournament;
-use App\Support\TournamentPeople;
 use Illuminate\Database\Seeder;
 use LogicException;
 
@@ -16,17 +15,10 @@ class PlayerSeeder extends Seeder
         $tournament = Tournament::where('name_tournament', 'Torneo de Prueba 2026')->firstOrFail();
         $genderIndexes = ['femenino' => 0, 'masculino' => 0];
         $generatedDnis = [];
-        $sourcePlayers = [];
         $fictionalPlayers = [];
 
         foreach (VolleyballTestDataset::teams() as $teamData) {
             $team = Team::where('id_tournament', $tournament->id)->where('name_team', $teamData['name_team'])->firstOrFail();
-
-            if ($teamData['name_team'] === 'La Vencedora Azul') {
-                $sourcePlayers[] = [$team, VolleyballTestDataset::sourcePlayers()];
-
-                continue;
-            }
 
             $players = [];
 
@@ -44,20 +36,6 @@ class PlayerSeeder extends Seeder
         // Convert old marked rows first; the dedicated seeder can also be run
         // alone when only existing data should be updated.
         $this->call(NormalizeLegacyPlayerDnisSeeder::class);
-
-        foreach ($sourcePlayers as [$team, $players]) {
-            foreach ($players as $player) {
-                Player::updateOrCreate(
-                    ['id_tournament' => $tournament->id, 'dni_player' => TournamentPeople::dni($player['dni_player'])],
-                    [
-                        'id_tournament' => $tournament->id,
-                        'id_team' => $team->id,
-                        'name_player' => $player['name_player'],
-                        'birthdate_player' => $player['birthdate_player'],
-                    ]
-                );
-            }
-        }
 
         foreach ($fictionalPlayers as [$team, $players]) {
             foreach ($players as $playerData) {

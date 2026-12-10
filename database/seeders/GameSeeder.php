@@ -36,7 +36,7 @@ class GameSeeder extends Seeder
 
     public function run(): void
     {
-        $fixtures = Fixture::with('tournament.categories')->orderBy('start_date')->get();
+        $fixtures = Fixture::with('tournament.categories')->where('phase', 'regular')->orderBy('start_date')->get();
         $referees = Referee::all();
 
         if ($fixtures->isEmpty()) {

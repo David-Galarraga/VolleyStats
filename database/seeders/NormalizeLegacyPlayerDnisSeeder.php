@@ -16,10 +16,6 @@ class NormalizeLegacyPlayerDnisSeeder extends Seeder
         $plannedUpdates = [];
 
         foreach (VolleyballTestDataset::teams() as $teamData) {
-            if ($teamData['name_team'] === 'La Vencedora Azul') {
-                continue;
-            }
-
             $team = Team::where('name_team', $teamData['name_team'])->firstOrFail();
             $expectedPlayers = [];
 

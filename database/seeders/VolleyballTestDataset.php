@@ -5,18 +5,13 @@ namespace Database\Seeders;
 use Carbon\Carbon;
 
 /**
- * Synthetic roster data for local/testing environments. Only La Vencedora Azul
- * is sourced from the supplied good-faith list PDF.
+ * Synthetic roster data for local/testing environments.
  */
 final class VolleyballTestDataset
 {
     public static function teams(): array
     {
         $groups = [
-            ['category' => 'A', 'gender' => 'femenino', 'teams' => [
-                'La Vencedora Azul', 'Tigre', 'Pescadores', 'Racing', 'Progreso', 'Tranvía',
-                'Cerro Porteño', 'Juventud', 'Olimpia', 'Black River', 'Axion',
-            ]],
             ['category' => 'A', 'gender' => 'masculino', 'teams' => [
                 'Club Vóley Los Aromos', 'Deportivo La Ribera', 'Asociación Vóley del Parque',
                 'Estrella del Sur', 'Social y Deportivo El Ombú', 'Club Atlético La Estación',
@@ -45,12 +40,13 @@ final class VolleyballTestDataset
         $delegateSurnames = ['Aguirre', 'Barrios', 'Cardozo', 'Delgado', 'Espíndola', 'Franco', 'Galarza', 'Hidalgo', 'Iriarte', 'Jara', 'Klein', 'Leiva', 'Molina', 'Núñez', 'Ocampo', 'Ponce', 'Ramos', 'Salas', 'Tissera', 'Vidal', 'Acosta', 'Bustos', 'Cáceres', 'Díaz', 'Funes', 'Gómez', 'López', 'Márquez', 'Ortiz', 'Paredes', 'Rey', 'Sánchez', 'Tapia', 'Valdez', 'Zalazar', 'Alonso', 'Bravo', 'Castro', 'Dávalos', 'Luján', 'Montiel', 'Rivas', 'Sosa'];
 
         $rows = [];
-        $trainerIndex = 0;
-        $delegateIndex = 0;
+        // Keep identities stable for the remaining teams after removing the
+        // first eleven-team category from the seeded tournament.
+        $trainerIndex = 11;
+        $delegateIndex = 11;
 
         foreach ($groups as $group) {
             foreach ($group['teams'] as $teamName) {
-                $isSourceTeam = $teamName === 'La Vencedora Azul';
                 $trainerIndex++;
                 $delegateIndex++;
 
@@ -59,15 +55,9 @@ final class VolleyballTestDataset
                     'city_team' => 'Gualeguaychú',
                     'category' => $group['category'],
                     'gender' => $group['gender'],
-                    'trainer_name' => $isSourceTeam
-                        ? 'OTERO, MARCOS'
-                        : $trainerFirstNames[($trainerIndex - 2) % count($trainerFirstNames)].' '.$trainerSurnames[$trainerIndex - 2],
-                    'trainer_dni' => $isSourceTeam
-                        ? '34.660.647'
-                        : null,
-                    'trainer_birthdate' => $isSourceTeam
-                        ? '1989-09-05'
-                        : Carbon::parse('1970-01-01')->addDays(($trainerIndex - 2) * 113)->toDateString(),
+                    'trainer_name' => $trainerFirstNames[($trainerIndex - 2) % count($trainerFirstNames)].' '.$trainerSurnames[$trainerIndex - 2],
+                    'trainer_dni' => null,
+                    'trainer_birthdate' => Carbon::parse('1970-01-01')->addDays(($trainerIndex - 2) * 113)->toDateString(),
                     'delegate_name' => $delegateFirstNames[($delegateIndex - 1) % count($delegateFirstNames)].' '.$delegateSurnames[$delegateIndex - 1],
                     'delegate_email' => 'delegado.'.str_pad((string) $delegateIndex, 3, '0', STR_PAD_LEFT).'@example.test',
                     'delegate_phone' => '000000'.str_pad((string) $delegateIndex, 4, '0', STR_PAD_LEFT),
@@ -99,23 +89,5 @@ final class VolleyballTestDataset
         $start = $gender === 'femenino' ? '2002-01-01' : '2003-01-01';
 
         return Carbon::parse($start)->addDays($index * 5)->toDateString();
-    }
-
-    public static function sourcePlayers(): array
-    {
-        return [
-            ['name_player' => 'MARTÍNEZ, CECILIA', 'birthdate_player' => '2000-08-24', 'dni_player' => '48.872.525'],
-            ['name_player' => 'BUENA, KEILA NAZARENA', 'birthdate_player' => '2006-10-27', 'dni_player' => '47.528.462'],
-            ['name_player' => 'ELGART, ERNESTINA', 'birthdate_player' => '2007-04-13', 'dni_player' => '47.924.864'],
-            ['name_player' => 'DE PAOLA, AIMARA', 'birthdate_player' => '2006-07-01', 'dni_player' => '46.522.686'],
-            ['name_player' => 'ORTELLADO, ELIZABETH CECILIA', 'birthdate_player' => '1998-07-24', 'dni_player' => '41.246.613'],
-            ['name_player' => 'SALVA, ALMA LUCILA', 'birthdate_player' => '2009-05-30', 'dni_player' => '49.566.618'],
-            ['name_player' => 'MENDOZA, VALENTINA', 'birthdate_player' => '1999-10-14', 'dni_player' => '42.212.086'],
-            ['name_player' => 'PARADA, BRENDA', 'birthdate_player' => '2005-05-11', 'dni_player' => '46.520.800'],
-            ['name_player' => 'OLIVER, LARA', 'birthdate_player' => '2010-04-23', 'dni_player' => '50.182.224'],
-            ['name_player' => 'JAIMES, MELANIE', 'birthdate_player' => '2009-02-22', 'dni_player' => '49.330.506'],
-            ['name_player' => 'DULCHE, GAUNA ABRIL', 'birthdate_player' => '2007-05-22', 'dni_player' => '47.926.980'],
-            ['name_player' => 'COTTO, XIOMARA SOLEDAD', 'birthdate_player' => '1994-08-22', 'dni_player' => '37.564.970'],
-        ];
     }
 }

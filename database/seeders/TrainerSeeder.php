@@ -16,18 +16,6 @@ class TrainerSeeder extends Seeder
         $generatedDnis = [];
 
         foreach (VolleyballTestDataset::teams() as $team) {
-            if ($team['trainer_dni'] !== null) {
-                Trainer::updateOrCreate(
-                    ['id_tournament' => $tournament->id, 'dni_trainer' => $team['trainer_dni']],
-                    [
-                        'name_trainer' => $team['trainer_name'],
-                        'birthdate_trainer' => $team['trainer_birthdate'],
-                    ]
-                );
-
-                continue;
-            }
-
             $matches = Trainer::where('id_tournament', $tournament->id)->where('name_trainer', $team['trainer_name'])
                 ->whereDate('birthdate_trainer', $team['trainer_birthdate'])
                 ->get();
