@@ -1,17 +1,26 @@
 import { Head, Link } from "@inertiajs/react";
 import { PageProps } from "@/types";
 import { Button, Logo, Text } from "@/Components/Atoms";
+import useAutoHideOnScroll from "@/hooks/useAutoHideOnScroll";
 
 type WelcomeProps = PageProps<{
     canLogin: boolean;
 }>;
 
 export default function Welcome({ auth, canLogin }: WelcomeProps) {
+    const { hidden, show } = useAutoHideOnScroll();
+
     return (
         <>
             <Head title="Bienvenido a VolleyStats" />
             <div className="flex min-h-screen flex-col justify-between bg-white text-slate-900 selection:bg-yellow-200">
-                <header className="border-b-4 border-yellow-400 bg-white">
+                <header
+                    className={
+                        "sticky top-0 z-40 border-b-4 border-yellow-400 bg-white transition-transform duration-300 ease-in-out motion-reduce:transition-none" +
+                        (hidden ? " -translate-y-full" : "")
+                    }
+                    onFocusCapture={show}
+                >
                     <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
                         <Link href="/" className="flex items-center gap-2">
                             <Logo />

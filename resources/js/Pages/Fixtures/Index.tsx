@@ -115,12 +115,6 @@ export default function Index({ fixtures, tournaments, selectedTournamentId }: P
                     <div className="overflow-hidden bg-white shadow-md border-t-4 border-yellow-400 sm:rounded-lg">
                         <div className="p-8">
                             <div className="flex items-center justify-between mb-6">
-                                <Link href="/standings">
-                                    <Button variant="secondary" size="sm">
-                                        <Icon name="chevronLeft" size="sm" />{" "}
-                                        Volver
-                                    </Button>
-                                </Link>
                                 <Link href="/fixtures/create">
                                     <Button variant="primary" size="md">
                                         Nuevo fixture
