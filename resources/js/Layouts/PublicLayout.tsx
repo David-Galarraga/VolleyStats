@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { PropsWithChildren } from 'react';
 import { Button, Logo } from '@/Components/Atoms';
 import NavLink from '@/Components/NavLink';
+import useAutoHideOnScroll from '@/hooks/useAutoHideOnScroll';
 
 const navigation = [
     { name: 'Posiciones', href: () => route('lector.index'), pattern: 'lector.index' },
@@ -10,6 +11,8 @@ const navigation = [
 
 export default function PublicLayout({ children }: PropsWithChildren) {
     const canLogin = route().has('login');
+    // En mobile el navbar suma una segunda fila de navegación.
+    const { hidden, show } = useAutoHideOnScroll({ topOffset: 112 });
 
     const navItems = navigation.map((item) => (
         <NavLink
@@ -23,7 +26,13 @@ export default function PublicLayout({ children }: PropsWithChildren) {
 
     return (
         <div className="min-h-screen bg-gray-100 selection:bg-yellow-200">
-            <nav className="border-b-4 border-yellow-400 bg-white">
+            <nav
+                className={
+                    'sticky top-0 z-40 border-b-4 border-yellow-400 bg-white transition-transform duration-300 ease-in-out motion-reduce:transition-none' +
+                    (hidden ? ' -translate-y-full' : '')
+                }
+                onFocusCapture={show}
+            >
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <div className="flex h-16 items-center justify-between gap-4">
                         <div className="flex min-w-0 items-center gap-4">

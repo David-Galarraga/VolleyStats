@@ -5,6 +5,7 @@ import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
 import { Link, usePage } from '@inertiajs/react';
 import { PropsWithChildren, ReactNode, useState } from 'react';
 import { PageProps } from '@/types';
+import useAutoHideOnScroll from '@/hooks/useAutoHideOnScroll';
 
 export default function Authenticated({
     header,
@@ -14,6 +15,10 @@ export default function Authenticated({
 
     const [showingNavigationDropdown, setShowingNavigationDropdown] =
         useState(false);
+
+    const { hidden, show } = useAutoHideOnScroll({
+        disabled: showingNavigationDropdown,
+    });
 
     const isAdmin = user.roles?.includes('Administrador');
 
@@ -52,7 +57,13 @@ export default function Authenticated({
 
     return (
         <div className="min-h-screen bg-gray-100 selection:bg-yellow-200">
-            <nav className="border-b-4 border-yellow-400 bg-white">
+            <nav
+                className={
+                    'sticky top-0 z-40 border-b-4 border-yellow-400 bg-white transition-transform duration-300 ease-in-out motion-reduce:transition-none' +
+                    (hidden ? ' -translate-y-full' : '')
+                }
+                onFocusCapture={show}
+            >
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <div className="flex h-16 items-center justify-between gap-4">
                         <div className="flex min-w-0 items-center">
