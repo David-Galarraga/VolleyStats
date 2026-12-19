@@ -2,6 +2,7 @@ import React from "react";
 import { Head, Link, router } from "@inertiajs/react";
 import PublicLayout from "@/Layouts/PublicLayout";
 import { Button, Input, Select, Text } from "@/Components/Atoms";
+import MatchupCard from "@/Components/MatchupCard";
 
 interface Tournament {
     id: number;
@@ -150,18 +151,19 @@ export default function Fixtures({ fixtures, tournaments, selectedTournamentId }
                                             </div>
                                         </div>
                                         {fixture.games && fixture.games.length > 0 ? (
-                                            <ul className="mt-2 space-y-1 text-sm text-slate-700">
+                                            <div className="mt-3 space-y-3">
                                                 {sortByTime(fixture.games).map((game) => (
-                                                    <li key={game.id}>
-                                                        {game.team_local?.name_team ?? "-"} vs{" "}
-                                                        {game.team_visitor?.name_team ?? "-"} —{" "}
-                                                        {game.time ? game.time.slice(0, 5) : "-"}
-                                                        {game.match_result
-                                                            ? ` (${game.match_result.sets_local}-${game.match_result.sets_visitor})`
-                                                            : game.result ? ` (${game.result})` : ""}
-                                                    </li>
+                                                    <MatchupCard
+                                                        key={game.id}
+                                                        localTeam={game.team_local?.name_team ?? "-"}
+                                                        visitorTeam={game.team_visitor?.name_team ?? "-"}
+                                                        time={game.time ? game.time.slice(0, 5) : "-"}
+                                                        result={game.match_result
+                                                            ? String(game.match_result.sets_local) + "-" + String(game.match_result.sets_visitor)
+                                                            : game.result || "-"}
+                                                    />
                                                 ))}
-                                            </ul>
+                                            </div>
                                         ) : (
                                             <p className="mt-2 text-sm text-slate-500">
                                                 Sin partidos cargados.

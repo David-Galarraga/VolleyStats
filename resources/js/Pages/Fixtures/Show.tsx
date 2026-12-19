@@ -2,6 +2,7 @@ import React from "react";
 import { Link, Head } from "@inertiajs/react";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import { Button, Text, Icon } from "@/Components/Atoms";
+import MatchupCard from "@/Components/MatchupCard";
 
 interface Tournament {
     id: number;
@@ -77,59 +78,22 @@ const dayLabel = (date: string, fixture: Fixture) => {
 const sortByTime = (games: Game[]) =>
     [...games].sort((a, b) => (a.time || "").localeCompare(b.time || ""));
 
-const GamesTable = ({ games }: { games: Game[] }) => (
-    <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-                <tr>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Local
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Visitante
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Hora
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Resultado
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Acciones
-                    </th>
-                </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-                {games.map((game) => (
-                    <tr
-                        key={game.id}
-                        className="hover:bg-gray-50 transition-colors"
-                    >
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 font-medium">
-                            {game.team_local?.name_team || "-"}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                            {game.team_visitor?.name_team || "-"}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                            {game.time ? game.time.slice(0, 5) : "-"}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                            {game.result}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-right">
-                            <div className="flex items-center justify-end gap-2">
-                                <Link href={`/games/${game.id}`}>
-                                    <Button variant="secondary" size="sm">
-                                        Ver
-                                    </Button>
-                                </Link>
-                            </div>
-                        </td>
-                    </tr>
-                ))}
-            </tbody>
-        </table>
+const GamesList = ({ games }: { games: Game[] }) => (
+    <div className="space-y-3">
+        {games.map((game) => (
+            <MatchupCard
+                key={game.id}
+                localTeam={game.team_local?.name_team || "-"}
+                visitorTeam={game.team_visitor?.name_team || "-"}
+                time={game.time ? game.time.slice(0, 5) : "-"}
+                result={game.result || "-"}
+                action={(
+                    <Link href={`/games/${game.id}`}>
+                        <Button variant="secondary" size="sm">Ver</Button>
+                    </Link>
+                )}
+            />
+        ))}
     </div>
 );
 
@@ -367,7 +331,7 @@ export default function Show({ fixture }: Props) {
                                     </Text>
                                     <div className="mt-4">
                                         {saturdayGames.length > 0 ? (
-                                            <GamesTable games={saturdayGames} />
+                                            <GamesList games={saturdayGames} />
                                         ) : (
                                             <Text
                                                 variant="p"
@@ -386,7 +350,7 @@ export default function Show({ fixture }: Props) {
                                     </Text>
                                     <div className="mt-4">
                                         {sundayGames.length > 0 ? (
-                                            <GamesTable games={sundayGames} />
+                                            <GamesList games={sundayGames} />
                                         ) : (
                                             <Text
                                                 variant="p"
@@ -411,7 +375,7 @@ export default function Show({ fixture }: Props) {
                                             después de crearlos.
                                         </p>
                                         <div className="mt-4">
-                                            <GamesTable games={otherGames} />
+                                            <GamesList games={otherGames} />
                                         </div>
                                     </section>
                                 )}

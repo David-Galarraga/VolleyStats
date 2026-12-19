@@ -6,6 +6,96 @@
     html {
         scroll-behavior: smooth;
     }
+
+    body {
+        background: #f4f6fb;
+    }
+}
+
+@layer components {
+    /* Shared visual language for public and authenticated screens. */
+    [class~="border-t-4"][class~="bg-white"] {
+        border-radius: 1rem;
+        border: 1px solid #e2e8f0;
+        border-top: 4px solid #facc15;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.07);
+    }
+
+    nav.sticky {
+        border-bottom-width: 3px;
+        box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+        backdrop-filter: blur(12px);
+    }
+
+    main table {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    main table > :first-child,
+    main table > :first-child[class~="bg-slate-50"] {
+        background: #0b178a;
+        color: #fff;
+    }
+
+    main table > :first-child th {
+        border-bottom: 3px solid #facc15;
+        color: #fff;
+        padding-top: 0.9rem;
+        padding-bottom: 0.9rem;
+    }
+
+    main table tbody tr {
+        transition: background-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    main table tbody tr:nth-child(even) {
+        background-color: #f8faff;
+    }
+
+    main table tbody tr:hover {
+        background-color: #eef2ff;
+    }
+
+    main table tbody td {
+        border-bottom: 1px solid #e7ebf3;
+    }
+
+    input:not([type="checkbox"]),
+    select,
+    textarea {
+        border-radius: 0.65rem;
+    }
+
+    input:not([type="checkbox"]):focus,
+    select:focus,
+    textarea:focus {
+        border-color: #0b178a;
+        --tw-ring-color: #0b178a;
+    }
+
+    [data-bracket-id] {
+        border-color: #cbd5e1;
+        border-radius: 0.8rem;
+        box-shadow: 0 8px 18px rgba(11, 23, 138, 0.09);
+    }
+
+    [data-bracket-id] > div:first-child {
+        border-bottom-color: #facc15;
+        background: #0b178a;
+    }
+
+    [data-bracket-id] > div:first-child span {
+        color: #fff;
+    }
+
+    [data-bracket-id] [data-bracket-slot] {
+        min-height: 2.75rem;
+    }
+
+    [data-champion-for] {
+        box-shadow: 0 6px 16px rgba(234, 179, 8, 0.16);
+    }
 }
 
 /* Shared action palette, including legacy buttons and button-like links.
